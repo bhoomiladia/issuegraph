@@ -1,0 +1,4 @@
+relate-db>=1.6
+requests>=2.31
+mcp>=1.2
+neo4j-viz>=0.4
