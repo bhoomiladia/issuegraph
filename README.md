@@ -17,6 +17,8 @@ Relate compiled to WebAssembly runs **inside your browser tab**: the whole graph
 
 ![IssueGraph browser explorer](docs/explorer.png)
 
+🎬 **Demo video (57 s):** [docs/demo.mp4](docs/demo.mp4)
+
 ### What makes it different
 
 | | |
