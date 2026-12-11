@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IssueGraph · connected context, in your browser</title>
+<link rel="preload" href="vendor/relate/relate_bg.wasm" as="fetch" type="application/wasm" crossorigin>
+<link rel="preload" href="graph.json" as="fetch" crossorigin>
 <link rel="preload" href="vendor/fonts/Virgil.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -133,6 +135,18 @@
   .tm .score span.y { background:#7fe0a9; color:#0b2a1b; } .tm .score span.n { background:#3a2a2a; color:#f5b8b8; }
   .tm .pillbtn { background:var(--pink); color:var(--ink); }
 
+  /* ---------- boot screen ---------- */
+  #boot { position:fixed; inset:0; z-index:50; background:var(--bg); display:grid; place-items:center; transition:opacity .35s; }
+  #boot.done { opacity:0; pointer-events:none; }
+  #boot .box { text-align:center; width:min(440px, 86vw); }
+  #boot .logo2 { font-size:38px; font-weight:800; letter-spacing:-1.2px; display:inline-flex; align-items:center; gap:10px; }
+  #boot .logo2 i { width:30px; height:30px; border-radius:50%; background:var(--pink); display:inline-grid; place-items:center; }
+  #boot .logo2 i::after { content:""; width:11px; height:11px; border-radius:50%; background:var(--ink); }
+  #boot .bar { height:10px; background:#e6dcc7; border-radius:999px; overflow:hidden; margin:22px 0 10px; }
+  #boot .bar div { height:100%; width:4%; background:var(--ink); border-radius:999px; transition:width .25s; }
+  #boot p { margin:0; color:var(--muted); font-size:14px; }
+  #boot .err { color:#b00020; font-weight:600; margin-top:10px; }
+
   /* ---------- views ---------- */
   .view { display:none; } .view.on { display:block; animation: rise .35s ease; }
   @keyframes rise { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
@@ -197,6 +211,9 @@
 </style>
 </head>
 <body>
+<div id="boot"><div class="box"><div class="logo2"><i></i>issuegraph</div>
+  <div class="bar"><div id="bootbar"></div></div>
+  <p id="bootmsg">Starting the Relate graph database in your browser…</p></div></div>
 <div class="app">
 
   <!-- ===== sidebar ===== -->
@@ -341,10 +358,23 @@ function q(cypher, params = null) {
 /* ================= load graph.json (exported from store/issuegraph.rl) into in-memory Relate ================= */
 async function load() {
   const t0 = performance.now();
-  await init();
+  const boot = (pct, msg) => { $("bootbar").style.width = pct + "%"; if (msg) $("bootmsg").textContent = msg; };
+  // download the 9.5 MB engine with visible progress, then hand the bytes to wasm-bindgen
+  const res = await fetch("vendor/relate/relate_bg.wasm");
+  if (!res.ok) throw new Error(`engine download failed (HTTP ${res.status})`);
+  const total = +res.headers.get("content-length") || 9506040;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length;
+    boot(Math.min(70, 4 + 66 * got / total), `Downloading the Relate engine (WebAssembly) · ${(got / 1048576).toFixed(1)} MB`); }
+  const bytes = new Uint8Array(got); let off = 0; for (const c of chunks) { bytes.set(c, off); off += c.length; }
+  boot(74, "Starting the database…");
+  await init({ module_or_path: bytes.buffer });
   const t1 = performance.now();
   db = new RelateDb();
-  const data = await (await fetch("graph.json")).json();
+  boot(82, "Loading the IssueGraph graph (medusajs/medusa)…");
+  const gres = await fetch("graph.json");
+  if (!gres.ok) throw new Error(`graph download failed (HTTP ${gres.status})`);
+  const data = await gres.json();
   q("CREATE INDEX n_id FOR (n:N) ON (n._id)");
   const byLabels = {};
   for (const n of data.nodes) { NODES.set(n.id, n); (byLabels[n.labels.join(":")] ??= []).push({ id: n.id, props: n.props }); }
@@ -353,6 +383,8 @@ async function load() {
   for (const r of data.rels) (byType[r.type] ??= []).push(r);
   for (const [type, rows] of Object.entries(byType)) q(`UNWIND $rows AS r MATCH (a:N {_id: r.s}), (b:N {_id: r.t}) CREATE (a)-[x:${type}]->(b) SET x = r.props`, { rows });
   const t2 = performance.now();
+  boot(100, `Ready · ${data.nodes.length} nodes, ${data.rels.length} relationships`);
+  setTimeout(() => $("boot").classList.add("done"), 250);
   $("engine").classList.add("ok");
   $("enginetxt").innerHTML = `${data.nodes.length} nodes · ${data.rels.length} relationships<br>engine ${Math.round(t1 - t0)} ms · graph ${Math.round(t2 - t1)} ms · no server`;
 }
@@ -846,6 +878,7 @@ try {
   if (params.get("view")) show(params.get("view"));
 } catch (e) {
   $("enginetxt").textContent = "failed to start: " + e.message;
+  $("bootmsg").innerHTML = `<span class="err">Couldn't start: ${esc(e.message)}</span><br><button class="pillbtn" style="margin-top:12px" onclick="location.reload()">Retry</button>`;
   console.error(e);
 }
 </script>
