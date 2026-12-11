@@ -873,6 +873,7 @@ try {
   $("run").onclick = runCypher;
   $("cy").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runCypher(); };
   loadProof();
+  window.addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1)); if (n && n !== current) select(n); });
   select(+location.hash.slice(1).split("/")[0] || 16978);
   const params = new URLSearchParams(location.search);
   if (params.get("view")) show(params.get("view"));
