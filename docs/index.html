@@ -3,97 +3,334 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IssueGraph · Relate in your browser</title>
-<script src="vendor/vis-network.min.js"></script>
+<title>IssueGraph · connected context, in your browser</title>
+<link rel="preload" href="vendor/fonts/Virgil.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#0b1f33; --muted:#5b6b7b; --line:#e3e8ee; --bg:#f6f8fa; --accent:#18a877; --accent2:#0f6fde; --warn:#b26b00; --card:#fff; }
+  :root {
+    --bg:#f6f0e2; --panel:#fbf7ee; --ink:#141414; --muted:#77705f; --line:#e6dcc7; --chip:#ece3d0;
+    --yellow:#f6d665; --yellow-d:#e8c23d; --pink:#f5b8da; --pink-d:#ec97c6; --green:#a3b56c; --green-d:#879b52;
+    --blue:#b5c8f0; --blue-d:#8ea9e3; --hit:#1f8a5b;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
-  header { background:var(--ink); color:#fff; padding:14px 22px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
-  header h1 { font-size:18px; margin:0; letter-spacing:.2px; } header h1 b { color:#59d6a4; }
-  #status { font-size:12.5px; color:#b8c7d6; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
-  #status.ok::before { content:"●"; color:#59d6a4; margin-right:6px; }
-  header a { color:#b8c7d6; margin-left:auto; font-size:13px; }
-  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1500px; margin:0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:0 0 10px; }
-  #issues { list-style:none; margin:0; padding:0; max-height:calc(100vh - 230px); overflow:auto; }
-  #issues li { padding:8px 6px; border-bottom:1px solid var(--line); cursor:pointer; border-radius:6px; }
-  #issues li:hover, #issues li.sel { background:#eef6ff; }
-  #issues .num { font-weight:600; color:var(--accent2); } #issues .meta { color:var(--muted); font-size:12px; }
-  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px; background:#eef1f4; color:#38495a; margin:2px 4px 0 0; }
-  .pill.open { background:#e3f6ee; color:#0b7a52; } .pill.closed { background:#f2e9ff; color:#6b3fb5; }
-  input[type=search] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; font:inherit; }
-  #title { font-size:20px; margin:0 0 4px; } #title a { color:inherit; text-decoration:none; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap:14px; margin-top:14px; }
-  .row { padding:7px 0; border-bottom:1px dashed var(--line); } .row:last-child { border-bottom:0; }
-  .row code { font-size:12.5px; word-break:break-all; }
-  .why { color:var(--muted); font-size:12px; margin-top:2px; } .why::before { content:"why → "; color:var(--accent); font-weight:600; }
-  .why.fb::before { color:var(--warn); }
-  .hit { color:#0b7a52; font-weight:600; font-size:12px; margin-left:6px; }
-  #net { height:470px; border:1px solid var(--line); border-radius:10px; background:#fff; margin-top:14px; }
-  button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--accent2); background:var(--accent2); color:#fff; cursor:pointer; }
-  button.ghost { background:#fff; color:var(--accent2); }
-  #whatif { margin-top:14px; border-left:4px solid var(--accent); }
-  #whatif p { margin:6px 0; }
-  textarea { width:100%; min-height:90px; font:13px ui-monospace, Menlo, monospace; padding:10px; border:1px solid var(--line); border-radius:8px; }
-  table { border-collapse:collapse; width:100%; font-size:12.5px; margin-top:10px; } td, th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
-  .chips button { background:#fff; color:var(--ink); border-color:var(--line); font-size:12px; padding:4px 9px; margin:0 6px 6px 0; }
-  .empty { color:var(--muted); font-style:italic; }
-  .stat { display:inline-block; margin-right:16px; } .stat b { font-size:18px; }
-  #bt td:nth-child(2) { font-weight:600; color:#0b7a52; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color:inherit; }
+  button { font:inherit; cursor:pointer; }
+  .app { display:grid; grid-template-columns: 230px 1fr 330px; gap:22px; padding:22px; max-width:1560px; margin:0 auto; min-height:100vh; }
+  @media (max-width:1250px) { .app { grid-template-columns: 210px 1fr; } .rail { grid-column: 2; } }
+  @media (max-width:820px) { .app { grid-template-columns: 1fr; } .side { position:static !important; height:auto !important; } .rail { grid-column:1; } }
+
+  /* ---------- sidebar ---------- */
+  .side { background:var(--ink); color:#f3eee3; border-radius:24px; padding:26px 18px; position:sticky; top:22px; height:calc(100vh - 44px); display:flex; flex-direction:column; }
+  .logo { font-size:25px; font-weight:800; letter-spacing:-.6px; padding:0 10px 22px; display:flex; align-items:center; gap:9px; }
+  .logo i { width:24px; height:24px; border-radius:50%; background:var(--pink); display:inline-grid; place-items:center; }
+  .logo i::after { content:""; width:9px; height:9px; border-radius:50%; background:var(--ink); }
+  .side h6 { margin:16px 10px 8px; font-size:12px; font-weight:600; color:#8f897b; letter-spacing:.2px; }
+  .nav { display:flex; align-items:center; gap:12px; padding:9px 10px; border-radius:12px; color:#e9e3d6; text-decoration:none; font-weight:500; border:0; background:none; width:100%; text-align:left; }
+  .nav svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; flex:none; }
+  .nav:hover { background:#232323; }
+  .nav.on { color:var(--pink); box-shadow: inset 2px 0 0 var(--pink); border-radius:0 12px 12px 0; }
+  .engine { margin-top:auto; background:#1f1f1f; border-radius:16px; padding:12px 13px; font-size:12px; color:#c9c2b2; }
+  .engine b { color:#fff; display:block; font-size:13px; margin-bottom:3px; }
+  .engine .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#777; margin-right:6px; }
+  .engine.ok .dot { background:#7fe0a9; }
+
+  /* ---------- top bar ---------- */
+  .top { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  .search-btn { width:42px; height:42px; border-radius:50%; background:var(--pink); border:0; display:grid; place-items:center; flex:none; }
+  .search { flex:1; display:flex; align-items:center; gap:10px; background:var(--panel); border:1.5px solid var(--line); border-radius:999px; padding:5px 6px 5px 18px; }
+  .search input { flex:1; border:0; background:none; font:inherit; outline:none; min-width:60px; }
+  .search .in { color:var(--muted); font-size:12.5px; }
+  .seg { display:flex; gap:4px; }
+  .seg button { border:1.5px dashed #cfc4ad; background:none; border-radius:999px; padding:4px 11px; font-size:12px; color:#4c473c; }
+  .seg button.on { background:var(--ink); color:#fff; border:1.5px solid var(--ink); }
+
+  h1 { font-size:34px; line-height:1.12; letter-spacing:-1.1px; margin:0 0 8px; font-weight:800; }
+  h1 .num { color:var(--muted); font-weight:600; }
+  .lede { color:#5f594c; max-width:760px; margin:0 0 20px; font-size:14.5px; }
+  .lede b { color:var(--ink); }
+  .row-head { display:flex; justify-content:space-between; align-items:center; margin:6px 0 10px; }
+  .row-head h2 { font-size:19px; margin:0; letter-spacing:-.3px; font-weight:700; }
+  .link { background:none; border:0; font-weight:600; font-size:13px; padding:0; text-decoration:underline; text-underline-offset:3px; }
+  .pillbtn { background:var(--ink); color:#fff; border:0; border-radius:999px; padding:8px 16px; font-weight:600; font-size:13px; display:inline-flex; align-items:center; gap:7px; }
+  .pillbtn.ghost { background:var(--panel); color:var(--ink); border:1.5px solid var(--ink); }
+  .pillbtn.wide { width:100%; justify-content:center; padding:12px; }
+
+  /* ---------- pastel cards ---------- */
+  .cards { display:grid; grid-template-columns: 1fr 1.35fr; gap:14px; }
+  .cards .c3 { grid-column: span 1; }
+  @media (max-width:1050px) { .cards { grid-template-columns:1fr; } }
+  .card { position:relative; overflow:hidden; border-radius:22px; padding:18px 20px; min-height:170px; }
+  .card > * { position:relative; z-index:1; }
+  .card .deco { position:absolute; z-index:0; opacity:.55; pointer-events:none; }
+  .card h3 { margin:0 0 10px; font-size:18px; font-weight:700; letter-spacing:-.3px; }
+  .yellow { background:var(--yellow); } .pink { background:var(--pink); } .green { background:var(--green); } .blue { background:var(--blue); }
+  .stats { display:flex; gap:20px; flex-wrap:wrap; margin-bottom:8px; }
+  .stat b { font-size:15px; font-weight:800; } .stat span { font-size:13px; } .stat small { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:#00000088; font-weight:600; }
+  .item { padding:6px 0; border-top:1px solid #00000014; font-size:13px; }
+  .item:first-of-type { border-top:0; }
+  .item code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; word-break:break-all; }
+  .why { font-size:11.5px; color:#00000099; margin-top:1px; }
+  .why::before { content:"why · "; font-weight:700; color:#000000b0; }
+  .why.fb { font-style:italic; } .why.fb::before { content:"guess · "; }
+  .hit { display:inline-block; background:#fff; color:var(--hit); font-weight:800; font-size:10.5px; border-radius:999px; padding:1px 7px; margin-left:6px; vertical-align:1px; }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:74px; margin-top:6px; }
+  .bars div { flex:1; border-radius:6px 6px 3px 3px; background:#00000026; min-height:5px; position:relative; }
+  .bars div.on { background:var(--ink); }
+  .bars div.dash { background:none; border:1.5px dashed #00000055; }
+  .bars-x { display:flex; justify-content:space-between; font-size:10.5px; color:#00000088; margin-top:5px; }
+  .empty { color:#00000080; font-style:italic; font-size:13px; }
+
+  /* ---------- queue + details ---------- */
+  .lower { display:grid; grid-template-columns: 1fr 1.15fr; gap:14px; margin-top:22px; }
+  @media (max-width:1050px) { .lower { grid-template-columns:1fr; } }
+  .queue { display:flex; flex-direction:column; gap:8px; max-height:520px; overflow:auto; padding-right:4px; }
+  .q { display:flex; align-items:center; gap:12px; background:#ece4d2; border-radius:16px; padding:10px 12px; cursor:pointer; border:0; text-align:left; width:100%; }
+  .q:hover { background:#e6dcc6; }
+  .q.sel { background:var(--pink); }
+  .q .ic { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; flex:none; font-weight:800; font-size:12px; }
+  .q .t { flex:1; min-width:0; }
+  .q .t b { display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .q .t span { font-size:11.5px; color:var(--muted); }
+  .q.sel .t span { color:#00000099; }
+  .q .tag { background:#fff; border-radius:999px; padding:3px 10px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .details { background:var(--pink); border-radius:22px; padding:18px 20px; }
+  .details .hd { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .details .hd b { font-size:15px; text-decoration:underline; text-underline-offset:3px; }
+  .idchip { background:#fff; border-radius:999px; padding:3px 10px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+  .chip { background:#ffffff8c; border-radius:999px; padding:3px 10px; font-size:11.5px; font-weight:600; }
+  .kv { display:grid; grid-template-columns: 110px 1fr; gap:6px 12px; font-size:13px; }
+  .kv dt { color:#00000099; } .kv dd { margin:0; }
+
+  /* ---------- right rail ---------- */
+  .rail { display:flex; flex-direction:column; gap:16px; }
+  .rail .icons { display:flex; justify-content:flex-end; gap:8px; }
+  .rail .icons a { width:42px; height:42px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; text-decoration:none; font-weight:800; font-size:12px; }
+  .cal-head { display:flex; align-items:center; justify-content:space-between; }
+  .cal-head span { background:var(--pink); border-radius:999px; padding:3px 14px; font-weight:700; font-size:13px; }
+  .cal-head button { border:0; background:none; font-size:18px; }
+  .cal { display:grid; grid-template-columns: repeat(7, 1fr); gap:4px; text-align:center; font-size:12.5px; margin-top:10px; }
+  .cal .dow { font-size:11px; color:var(--muted); font-weight:700; padding:4px 0; }
+  .cal .d { height:34px; display:grid; place-items:center; border-radius:50%; position:relative; color:#3e3a31; }
+  .cal .d.muted { color:#c3b9a3; }
+  .cal .d.act::after { content:""; position:absolute; bottom:3px; width:5px; height:5px; border-radius:50%; background:var(--ink); }
+  .cal .d.hot { background:var(--pink); font-weight:800; }
+  .timeline { position:relative; display:flex; flex-direction:column; gap:10px; max-height:430px; overflow:auto; padding-right:4px; }
+  .ev { display:grid; grid-template-columns: 50px 1fr; gap:10px; align-items:start; }
+  .ev time { font-size:11.5px; color:var(--muted); padding-top:12px; font-weight:600; }
+  .ev .box { background:#ece4d2; border-radius:16px; padding:10px 12px; display:flex; gap:10px; }
+  .ev.closes .box { background:var(--yellow); }
+  .ev.mine .box { background:var(--pink); }
+  .ev .box .ic { width:30px; height:30px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:12px; font-weight:800; flex:none; }
+  .ev .box b { font-size:12.5px; display:block; line-height:1.3; }
+  .ev .box span { font-size:11px; color:#00000088; }
+  .tm { background:var(--ink); color:#f3eee3; border-radius:22px; padding:18px; }
+  .tm h3 { margin:0 0 6px; font-size:17px; } .tm p { margin:0 0 12px; font-size:13px; color:#cfc8b8; }
+  .tm .score { display:flex; gap:8px; margin:0 0 12px; flex-wrap:wrap; }
+  .tm .score span { background:#2a2a2a; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; }
+  .tm .score span.y { background:#7fe0a9; color:#0b2a1b; } .tm .score span.n { background:#3a2a2a; color:#f5b8b8; }
+  .tm .pillbtn { background:var(--pink); color:var(--ink); }
+
+  /* ---------- views ---------- */
+  .view { display:none; } .view.on { display:block; animation: rise .35s ease; }
+  @keyframes rise { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+
+  /* ---------- context map: excalidraw style ---------- */
+  @font-face { font-family: Virgil; src: url("vendor/fonts/Virgil.woff2") format("woff2"); font-display: swap; }
+  .app.wide { grid-template-columns: 230px 1fr; } .app.wide .rail { display:none; }
+  .canvas { position:relative; background:#fff; border:1px solid #e9e6df; border-radius:14px; overflow:hidden; }
+  #map { width:100%; height:calc(100vh - 210px); min-height:620px; display:block; cursor:grab; touch-action:none; }
+  #map.grabbing { cursor:grabbing; }
+  #map text { font-family: Virgil, "Comic Sans MS", cursive; fill:#1e1e1e; }
+  #map .lab { pointer-events:none; }
+  #map .elab { font-size:12px; fill:#868e96; opacity:0; transition:opacity .15s; pointer-events:none; }
+  #map .node { cursor:pointer; transition:opacity .15s; }
+  #map .sel { opacity:0; transition:opacity .12s; pointer-events:none; }
+  #map .edge { transition:opacity .15s; }
+  #map.dim .node, #map.dim .edge { opacity:.18; }
+  #map.dim .lit { opacity:1; }
+  #map.dim .edge.lit .elab { opacity:1; }
+  #map .node.lit.focus .sel, #map .node.pinned .sel { opacity:1; }
+  main, .rail, .lower > div, .cards > div, .two > div { min-width:0; }
+  .island[hidden] { display:none; }
+  .island button { white-space:nowrap; }
+  #map .lab, #map .elab { paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round; }
+  .island { position:absolute; z-index:2; background:#fff; border-radius:10px; box-shadow: 0 0 0 1px #e3e2fe00, 0 1px 3px #0000001a, 0 0 0 1px #0000000d; padding:4px; display:flex; gap:2px; align-items:center; font:13px system-ui, -apple-system, "Segoe UI", sans-serif; color:#1b1b1f; }
+  .island button { border:0; background:none; border-radius:8px; height:34px; min-width:34px; padding:0 10px; display:inline-flex; align-items:center; gap:6px; font:inherit; color:#1b1b1f; }
+  .island button:hover { background:#f1f0ff; }
+  .island button.on { background:#e0dfff; color:#4a47b1; }
+  .island button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; }
+  .island .sep { width:1px; height:22px; background:#e9ecef; margin:0 4px; }
+  .island .pct { min-width:52px; text-align:center; font-variant-numeric:tabular-nums; }
+  .tools { top:14px; left:50%; transform:translateX(-50%); }
+  .zoombar { left:14px; bottom:14px; }
+  .hintbar { right:14px; bottom:14px; color:#6c6c80; padding:8px 12px; font-size:12px; }
+  .props { left:14px; top:14px; width:270px; flex-direction:column; align-items:stretch; padding:12px 14px; gap:6px; }
+  .props .k { font-size:11px; color:#6c6c80; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  .props h4 { margin:0; font: 22px Virgil, cursive; word-break:break-word; }
+  .props .sub { font-size:12.5px; color:#495057; word-break:break-word; }
+  .props .whyline { font-size:12.5px; background:#f8f9fa; border-radius:8px; padding:6px 8px; }
+  .props .trail { display:flex; flex-wrap:wrap; gap:4px; align-items:center; font-size:12px; }
+  .props .trail span { border:1px solid #ced4da; border-radius:6px; padding:1px 7px; background:#fff; }
+  .props .trail em { color:#868e96; font-style:normal; font-size:11px; }
+  .props a { color:#4a47b1; font-weight:600; font-size:12.5px; text-decoration:none; }
+  .props .x { position:absolute; right:8px; top:6px; border:0; background:none; font-size:16px; color:#868e96; }
+
+  /* ---------- cypher + backtest ---------- */
+  textarea { width:100%; min-height:130px; font:13px ui-monospace, SFMono-Regular, Menlo, monospace; padding:14px; border:1.5px solid var(--line); border-radius:18px; background:var(--panel); color:var(--ink); }
+  .ex { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+  .ex button { border:1.5px dashed #cbbf a6; border:1.5px dashed #cbbfa6; background:none; border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:600; }
+  .ex button:hover { background:var(--yellow); border-style:solid; border-color:var(--ink); }
+  table { width:100%; border-collapse:separate; border-spacing:0 6px; font-size:12.5px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); padding:0 10px; }
+  td { background:#ece4d2; padding:8px 10px; vertical-align:top; word-break:break-word; }
+  td:first-child { border-radius:12px 0 0 12px; } td:last-child { border-radius:0 12px 12px 0; }
+  .meter { display:grid; grid-template-columns: 110px 1fr 70px; gap:12px; align-items:center; margin:12px 0; }
+  .meter .track { height:26px; background:#ece4d2; border-radius:999px; position:relative; overflow:hidden; }
+  .meter .fill { position:absolute; inset:0 auto 0 0; border-radius:999px; }
+  .meter .lab { font-weight:700; font-size:13px; }
+  .meter .val { font-weight:800; font-size:13px; text-align:right; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width:1050px) { .two { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
-<header>
-  <h1><b>IssueGraph</b> · connected context for your first PR</h1>
-  <span id="status">loading Relate (WebAssembly)…</span>
-  <a href="https://github.com/bhoomiladia/issuegraph">GitHub ↗</a>
-</header>
-<main>
-  <aside>
-    <div class="card">
-      <h2>Issues · medusajs/medusa</h2>
-      <input type="search" id="filter" placeholder="Filter by number or words…">
-      <ul id="issues"></ul>
+<div class="app">
+
+  <!-- ===== sidebar ===== -->
+  <aside class="side">
+    <div class="logo"><i></i>issuegraph</div>
+    <h6>Explore</h6>
+    <button class="nav on" data-view="brief"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Briefing</button>
+    <button class="nav" data-view="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="9.5"/></svg>Context map</button>
+    <button class="nav" data-view="cypher"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Cypher console</button>
+    <button class="nav" data-view="proof"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Backtest</button>
+    <h6>Project</h6>
+    <a class="nav" href="https://github.com/bhoomiladia/issuegraph" target="_blank"><svg viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>Source code</a>
+    <a class="nav" href="https://relate.devpost.com" target="_blank"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>Hackathon</a>
+    <div class="engine" id="engine"><b><span class="dot"></span>Relate · WebAssembly</b><span id="enginetxt">starting the database in this tab…</span></div>
+  </aside>
+
+  <!-- ===== main ===== -->
+  <main>
+    <div class="top">
+      <button class="search-btn" id="go" title="Open issue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <div class="search">
+        <input id="filter" placeholder="Search issues by number or words… (Enter opens)">
+        <span class="in">In:</span>
+        <div class="seg" id="seg"><button class="on" data-f="all">All issues</button><button data-f="open">Open</button><button data-f="fixed">Has a fix</button></div>
+      </div>
+    </div>
+
+    <!-- briefing -->
+    <section class="view on" id="view-brief">
+      <h1 id="h1">Loading the graph…</h1>
+      <p class="lede" id="lede">Relate is starting inside this browser tab. No server, nothing to install.</p>
+
+      <div class="row-head"><h2>Your briefing</h2><button class="link" data-goto="map">Open context map →</button></div>
+      <div class="cards">
+        <div class="card yellow">
+          <svg class="deco" style="right:-30px;top:-30px" width="170" height="170" viewBox="0 0 100 100"><path d="M38 0h24v38h38v24H62v38H38V62H0V38h38z" fill="var(--yellow-d)" transform="rotate(18 50 50)"/></svg>
+          <h3>Modules involved</h3>
+          <div id="c-mod"></div>
+          <div class="bars" id="bars"></div>
+          <div class="bars-x"><span>busiest modules in the repo</span><span>■ this issue</span></div>
+        </div>
+        <div class="card pink">
+          <svg class="deco" style="right:-10px;top:-20px" width="150" height="140" viewBox="0 0 100 90"><path d="M50 88S2 58 2 28A24 24 0 0 1 50 18a24 24 0 0 1 48 10c0 30-48 60-48 60z" fill="var(--pink-d)"/></svg>
+          <h3>Start reading here</h3>
+          <div id="c-files"></div>
+        </div>
+        <div class="card green">
+          <svg class="deco" style="right:-20px;bottom:-40px" width="170" height="150" viewBox="0 0 100 90"><path d="M0 0h100L50 90z" fill="var(--green-d)"/></svg>
+          <h3>Ask these people</h3>
+          <div id="c-people"></div>
+        </div>
+        <div class="card blue">
+          <svg class="deco" style="right:-25px;bottom:-35px" width="170" height="170" viewBox="0 0 100 100"><path d="M50 0l9 27 27-12-12 27 26 8-26 9 12 27-27-12-9 26-9-26-27 12 12-27L0 50l26-8-12-27 27 12z" fill="var(--blue-d)"/></svg>
+          <h3>Similar issues</h3>
+          <div id="c-sim"></div>
+        </div>
+      </div>
+
+      <div class="lower">
+        <div>
+          <div class="row-head"><h2>Issue queue</h2><span class="pillbtn" id="qcount">–</span></div>
+          <div class="queue" id="queue"></div>
+        </div>
+        <div>
+          <div class="row-head"><h2>Issue details</h2></div>
+          <div class="details" id="details"><p class="empty">Pick an issue.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- context map -->
+    <section class="view" id="view-map">
+      <div class="row-head" style="margin-top:0"><h1 style="margin:0">Context map</h1><span id="mapsub" style="color:var(--muted);font-size:13px"></span></div>
+      <p class="lede" style="margin-bottom:14px">Each ring is one more hop in the Relate graph, from the issue out to <b>modules</b>, then <b>files</b>, <b>pull requests</b> and <b>people</b>. Hover any shape to trace its path back to the issue, and click to pin it.</p>
+      <div class="canvas">
+        <div class="island tools" id="legend"></div>
+        <div class="island props" id="inspector" hidden></div>
+        <svg id="map"></svg>
+        <div class="island zoombar"><button id="zout" title="Zoom out">−</button><button class="pct" id="zreset" title="Reset view">100%</button><button id="zin" title="Zoom in">+</button></div>
+        <div class="island hintbar" id="maphint">hover to trace · click to pin · drag to pan · scroll to zoom</div>
+      </div>
+    </section>
+
+    <!-- cypher -->
+    <section class="view" id="view-cypher">
+      <h1>Cypher console</h1>
+      <p class="lede">Every query runs against the Relate engine compiled to WebAssembly, <b>right here in your tab</b>. Try a question:</p>
+      <div class="ex" id="examples"></div>
+      <textarea id="cy" spellcheck="false">MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:CLOSES]->(i:Issue)
+RETURN u.login AS author, pr.number AS pr, i.number AS issue, i.title AS title LIMIT 10</textarea>
+      <p style="display:flex;gap:12px;align-items:center"><button class="pillbtn" id="run">Run query ⌘↵</button><span id="cyinfo" style="color:var(--muted);font-size:13px"></span></p>
+      <div id="cyout"></div>
+    </section>
+
+    <!-- proof -->
+    <section class="view" id="view-proof">
+      <h1>Does it point to the right code?</h1>
+      <p class="lede">For every issue that a PR in the graph fixed, we rebuilt the graph <b>without that PR</b>, as if the issue were brand new. Then we checked the briefing against what the real fix touched. The baseline guesses from repo activity alone (the busiest modules, files and people).</p>
+      <div class="two">
+        <div class="card yellow" id="proof"></div>
+        <div class="card blue">
+          <svg class="deco" style="right:-25px;bottom:-35px" width="170" height="170" viewBox="0 0 100 100"><path d="M50 0l9 27 27-12-12 27 26 8-26 9 12 27-27-12-9 26-9-26-27 12 12-27L0 50l26-8-12-27 27 12z" fill="var(--blue-d)"/></svg>
+          <h3>Try it yourself</h3>
+          <p style="margin:0 0 10px">Open an issue tagged <b>has a fix</b> and press <b>Replay before the fix</b> in the right rail. Inside a Relate transaction the page deletes the fix PR, re-runs the briefing, marks what the real fix touched, and rolls back.</p>
+          <p style="margin:0" id="proofnote"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== right rail ===== -->
+  <aside class="rail">
+    <div class="icons"><a href="https://github.com/bhoomiladia/issuegraph" target="_blank" title="GitHub">GH</a><a href="#" data-goto="cypher" title="Cypher">{ }</a><a href="#" data-goto="map" title="Map">◎</a></div>
+    <div>
+      <div class="cal-head"><button id="calprev">←</button><span id="calname">–</span><button id="calnext">→</button></div>
+      <div class="cal" id="cal"></div>
+    </div>
+    <div class="tm" id="tm"><h3>Time machine</h3><p>Pick an issue tagged "has a fix" to replay it from before the fix existed.</p></div>
+    <div>
+      <div class="row-head"><h2 style="font-size:16px">Related activity</h2><span style="font-size:12px;color:var(--muted)" id="tlcount"></span></div>
+      <div class="timeline" id="timeline"></div>
     </div>
   </aside>
-  <section>
-    <div class="card" id="head"><p class="empty">Pick an issue on the left.</p></div>
-    <div class="card" id="whatif" hidden></div>
-    <div class="grid">
-      <div class="card"><h2>Modules involved</h2><div id="modules"></div></div>
-      <div class="card"><h2>Start reading here</h2><div id="files"></div></div>
-      <div class="card"><h2>Ask these people</h2><div id="experts"></div></div>
-      <div class="card"><h2>Similar issues</h2><div id="similar"></div></div>
-    </div>
-    <div id="net"></div>
-    <div class="grid">
-      <div class="card">
-        <h2>Cypher console · runs in this tab</h2>
-        <div class="chips" id="chips"></div>
-        <textarea id="cy">MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:CLOSES]->(i:Issue)
-RETURN u.login AS author, pr.number AS pr, i.number AS issue, i.title AS title LIMIT 10</textarea>
-        <p><button id="run">Run ⌘↵</button> <span id="cyinfo" class="why" style="display:none"></span></p>
-        <div id="cyout"></div>
-      </div>
-      <div class="card">
-        <h2>Backtest · does it point to the right code?</h2>
-        <p>Each issue a PR fixed is replayed with that PR hidden. We then check whether IssueGraph's briefing names what the real fix touched. The baseline is "popularity": the repo's most-active modules, files and authors.</p>
-        <table id="bt"><tr><th>metric</th><th>IssueGraph</th><th>Popularity</th></tr></table>
-        <p class="why" id="btnote" style="margin-top:8px"></p>
-      </div>
-    </div>
-  </section>
-</main>
+</div>
 
+<script src="vendor/rough.js"></script>
 <script type="module">
 import init, { RelateDb } from "./vendor/relate/relate.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let db, NODES = new Map(), network;
+const short = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
+const cleanTitle = (t) => String(t || "").replace(/^\[[^\]]+\]:\s*/, "");
+let db, NODES = new Map(), current = null, state = { truth: null, before: null };
 
 function q(cypher, params = null) {
   const env = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
@@ -101,51 +338,47 @@ function q(cypher, params = null) {
   return env.rows;
 }
 
-// ---------- load: graph.json (exported from store/issuegraph.rl) into an in-memory Relate ----------
+/* ================= load graph.json (exported from store/issuegraph.rl) into in-memory Relate ================= */
 async function load() {
   const t0 = performance.now();
   await init();
-  const tWasm = performance.now();
+  const t1 = performance.now();
   db = new RelateDb();
   const data = await (await fetch("graph.json")).json();
   q("CREATE INDEX n_id FOR (n:N) ON (n._id)");
   const byLabels = {};
   for (const n of data.nodes) { NODES.set(n.id, n); (byLabels[n.labels.join(":")] ??= []).push({ id: n.id, props: n.props }); }
-  for (const [labs, rows] of Object.entries(byLabels))
-    q(`UNWIND $rows AS r CREATE (n:N:${labs}) SET n = r.props, n._id = r.id`, { rows });
+  for (const [labs, rows] of Object.entries(byLabels)) q(`UNWIND $rows AS r CREATE (n:N:${labs}) SET n = r.props, n._id = r.id`, { rows });
   const byType = {};
   for (const r of data.rels) (byType[r.type] ??= []).push(r);
-  for (const [type, rows] of Object.entries(byType))
-    q(`UNWIND $rows AS r MATCH (a:N {_id: r.s}), (b:N {_id: r.t}) CREATE (a)-[x:${type}]->(b) SET x = r.props`, { rows });
-  const t1 = performance.now();
-  const s = $("status");
-  s.className = "ok";
-  s.textContent = `Relate 1.6 WASM in this tab · ${data.nodes.length} nodes, ${data.rels.length} relationships · engine ${Math.round(tWasm - t0)} ms, graph ${Math.round(t1 - tWasm)} ms · no server`;
+  for (const [type, rows] of Object.entries(byType)) q(`UNWIND $rows AS r MATCH (a:N {_id: r.s}), (b:N {_id: r.t}) CREATE (a)-[x:${type}]->(b) SET x = r.props`, { rows });
+  const t2 = performance.now();
+  $("engine").classList.add("ok");
+  $("enginetxt").innerHTML = `${data.nodes.length} nodes · ${data.rels.length} relationships<br>engine ${Math.round(t1 - t0)} ms · graph ${Math.round(t2 - t1)} ms · no server`;
 }
 
-// ---------- briefing (same Cypher as issuegraph/graph.py) ----------
+/* ================= briefing (same Cypher as issuegraph/graph.py) ================= */
 const GENERIC = ["type: bug", "bug", "requires-team", "good first issue", "help wanted", "enhancement", "type: feature", "feature"];
-
 function briefing(n) {
   const head = q(`MATCH (i:Item {number: $n}) OPTIONAL MATCH (u:User)-[:OPENED]->(i) OPTIONAL MATCH (i)-[:LABELED]->(l:Label)
-    RETURN i.number AS number, i.title AS title, i.state AS state, i.url AS url, u.login AS author,
-           collect(DISTINCT l.name) AS labels, labels(i) AS kinds`, { n })[0];
+    RETURN i.number AS number, i.title AS title, i.state AS state, i.url AS url, i.created_at AS created, i.comments AS comments,
+      u.login AS author, collect(DISTINCT l.name) AS labels, labels(i) AS kinds`, { n })[0];
+  if (!head) return null;
   const linked = q(`MATCH (i:Item {number: $n})-[r:CLOSES|REFERENCES]-(o:Item)
-    RETURN DISTINCT o.number AS number, o.title AS title, type(r) AS via,
-      CASE WHEN o:PullRequest THEN 'PR' ELSE 'Issue' END AS kind, o.state AS state ORDER BY number DESC LIMIT 8`, { n });
+    RETURN DISTINCT o.number AS number, o.title AS title, type(r) AS via, CASE WHEN o:PullRequest THEN 'PR' ELSE 'Issue' END AS kind, o.state AS state
+    ORDER BY number DESC LIMIT 8`, { n });
   const viaPr = q(`MATCH (i:Item {number: $n})-[:CLOSES|REFERENCES]-(lp:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
     OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
-    RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'linked PR #' + toString(min(lp.number)) + ' changed it' AS why`, { n });
+    RETURN m.path AS module, m.name AS name, count(DISTINCT pr) AS recent_prs, 'linked PR #' + toString(min(lp.number)) + ' changed it' AS why`, { n });
   const mentioned = q(`MATCH (i:Item {number: $n})-[x:MENTIONS]->(m:Module)
     OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
-    RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'issue text mentions "' + x.keyword + '"' AS why`, { n });
+    RETURN m.path AS module, m.name AS name, count(DISTINCT pr) AS recent_prs, 'issue text mentions "' + x.keyword + '"' AS why`, { n });
   const seen = new Set(), modules = [];
   for (const r of [...viaPr.sort((a, b) => b.recent_prs - a.recent_prs), ...mentioned.sort((a, b) => b.recent_prs - a.recent_prs)])
     if (!seen.has(r.module)) { seen.add(r.module); modules.push(r); }
   if (modules.length < 3)
     for (const r of q(`MATCH (m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
-        RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'fallback: most active module in the repo' AS why
-        ORDER BY recent_prs DESC LIMIT 3`)) {
+        RETURN m.path AS module, m.name AS name, count(DISTINCT pr) AS recent_prs, 'fallback: most active module in the repo' AS why ORDER BY recent_prs DESC LIMIT 3`)) {
       if (modules.length >= 3) break;
       if (!seen.has(r.module)) { seen.add(r.module); modules.push(r); }
     }
@@ -153,7 +386,7 @@ function briefing(n) {
   const mods = connected.length ? connected : modules.map((m) => m.module);
   const files = q(`MATCH (m:Module)<-[:PART_OF]-(f:File)<-[t:TOUCHES]-(pr:PullRequest) WHERE m.path IN $mods
     WITH f, m, count(DISTINCT pr) AS prs, sum(t.additions + t.deletions) AS churn, collect(DISTINCT pr.number) AS nums
-    RETURN f.path AS file, prs, churn, 'in ' + m.name + ', changed by PR #' + toString(nums[0]) +
+    RETURN f.path AS file, f.name AS name, m.path AS module, prs, churn, nums, 'in ' + m.name + ', changed by PR #' + toString(nums[0]) +
       CASE WHEN prs > 1 THEN ' and ' + toString(prs - 1) + ' more' ELSE '' END AS why
     ORDER BY prs DESC, churn DESC LIMIT 8`, { mods });
   const experts = q(`MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
@@ -177,109 +410,367 @@ function briefing(n) {
   return { head, linked, modules, mods, files, experts, similar };
 }
 
-// ---------- render ----------
-const rowsOr = (rows, f) => rows.length ? rows.map(f).join("") : `<p class="empty">nothing connected yet</p>`;
-const whyCls = (w) => "why" + (w.startsWith("fallback") ? " fb" : "");
+/* ================= briefing view ================= */
+const hitTag = (ok, txt = "real fix ✓") => ok ? `<span class="hit">${txt}</span>` : "";
+const whyHtml = (w) => `<div class="why${w.startsWith("fallback") ? " fb" : ""}">${esc(w.replace(/^fallback: /, ""))}</div>`;
+const none = `<p class="empty">nothing connected yet</p>`;
 
-function render(b, truth = null) {
-  const h = b.head;
-  $("head").innerHTML = `<h3 id="title"><a href="${esc(h.url)}" target="_blank">#${h.number} ${esc(h.title)}</a></h3>
-    <span class="pill ${esc(h.state)}">${esc(h.state)}</span> <span class="pill">${h.kinds.includes("PullRequest") ? "pull request" : "issue"}</span>
-    <span class="pill">by @${esc(h.author)}</span> ${h.labels.map((l) => `<span class="pill">${esc(l)}</span>`).join("")}
-    <div style="margin-top:10px">${b.linked.length ? b.linked.map((l) => `<span class="pill">${l.kind} #${l.number} · ${l.via}</span>`).join("") : '<span class="why" style="margin:0">no linked PRs yet: briefing comes from module connections</span>'}</div>`;
-  const hitF = (f) => truth && truth.files.has(f) ? `<span class="hit">✓ real fix changed this</span>` : "";
-  const hitM = (m) => truth && truth.modules.has(m) ? `<span class="hit">✓ real fix</span>` : "";
-  const hitU = (u) => truth && truth.author === u ? `<span class="hit">✓ wrote the real fix</span>` : "";
-  $("modules").innerHTML = rowsOr(b.modules, (r) => `<div class="row"><code>${esc(r.module)}</code> · ${r.recent_prs} recent PRs ${hitM(r.module)}<div class="${whyCls(r.why)}">${esc(r.why)}</div></div>`);
-  $("files").innerHTML = rowsOr(b.files, (r) => `<div class="row"><code>${esc(r.file)}</code> ${hitF(r.file)}<div class="why">${esc(r.why)} · churn ${r.churn}</div></div>`);
-  $("experts").innerHTML = rowsOr(b.experts, (r) => `<div class="row"><a href="https://github.com/${esc(r.login)}" target="_blank">@${esc(r.login)}</a> · ${r.prs} PRs ${hitU(r.login)}<div class="${whyCls(r.why)}">${esc(r.why)}</div></div>`);
-  $("similar").innerHTML = rowsOr(b.similar, (r) => `<div class="row"><a href="#" data-n="${r.number}">#${r.number}</a> <span class="pill ${esc(r.state)}">${esc(r.state)}</span> ${esc(r.title)}<div class="why">shares ${esc(r.via.join(", "))}</div></div>`);
-  $("similar").querySelectorAll("a[data-n]").forEach((a) => a.onclick = (e) => { e.preventDefault(); select(+a.dataset.n); });
+function renderBrief(b) {
+  const t = state.truth, h = b.head;
+  const isPR = h.kinds.includes("PullRequest");
+  $("h1").innerHTML = `<span class="num">#${h.number}</span> ${esc(short(cleanTitle(h.title), 90))}`;
+  const nConn = b.modules.filter((m) => !m.why.startsWith("fallback")).length;
+  $("lede").innerHTML = t
+    ? `<b>Time machine:</b> you're looking at the graph <b>before PR #${t.pr}</b> existed. Pieces the real fix touched are marked <span class="hit">real fix ✓</span>.`
+    : `IssueGraph found <b>${nConn} connected module${nConn === 1 ? "" : "s"}</b>, <b>${b.files.length} files</b> to read and <b>${b.experts.filter((e) => !e.why.startsWith("fallback")).length} people</b> who recently changed that code${b.linked.length ? `, plus <b>${b.linked.length} linked ${b.linked.length === 1 ? "item" : "items"}</b>` : ""}. Every suggestion shows the graph path behind it.`;
+
+  // modules card
+  const top = b.modules.slice(0, 3);
+  $("c-mod").innerHTML = `<div class="stats">${top.map((m) => `<div class="stat"><b>${m.recent_prs}</b> <span>PRs</span><small>${esc(short(m.name || m.module.split("/").pop(), 16))}</small></div>`).join("")}</div>` +
+    (top[0] ? whyHtml(top[0].why) + hitTag(t && t.modules.has(top[0].module)) : none);
+  const busiest = q(`MATCH (m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest) RETURN m.path AS m, count(DISTINCT pr) AS c ORDER BY c DESC LIMIT 14`);
+  const mx = Math.max(1, ...busiest.map((r) => r.c));
+  const mine = new Set(b.mods);
+  const missing = b.mods.filter((m) => !busiest.some((r) => r.m === m));
+  $("bars").innerHTML = busiest.map((r) => `<div class="${mine.has(r.m) ? "on" : ""}" style="height:${(r.c / mx) * 100}%" title="${esc(r.m)}: ${r.c} PRs"></div>`).join("") +
+    missing.map((m) => `<div class="on" style="height:12%" title="${esc(m)}"></div>`).join("") + `<div class="dash" style="height:40%"></div>`;
+
+  $("c-files").innerHTML = b.files.length ? b.files.slice(0, 4).map((f) => `<div class="item"><code>${esc(f.file.split("/").slice(-3).join("/"))}</code>${hitTag(t && t.files.has(f.file))}${whyHtml(f.why)}</div>`).join("") : none;
+  $("c-people").innerHTML = b.experts.slice(0, 4).map((e) => `<div class="item"><b><a href="https://github.com/${esc(e.login)}" target="_blank">@${esc(e.login)}</a></b> · ${e.prs} PRs${hitTag(t && t.author === e.login, "wrote the fix ✓")}${whyHtml(e.why)}</div>`).join("") || none;
+  $("c-sim").innerHTML = b.similar.length ? b.similar.slice(0, 4).map((s) => `<div class="item"><a href="#${s.number}" data-open="${s.number}"><b>#${s.number}</b></a> ${esc(short(cleanTitle(s.title), 60))}<div class="why">shares ${esc(s.via.join(", "))}</div></div>`).join("") : none;
+  $("c-sim").querySelectorAll("[data-open]").forEach((a) => a.onclick = (e) => { e.preventDefault(); select(+a.dataset.open); });
+
+  // details
+  const notes = q(`MATCH (n:Note)-[:ABOUT]->(:Item {number: $n}) RETURN n.text AS text, n.author AS author`, { n: h.number });
+  $("details").innerHTML = `<div class="hd"><b><a href="${esc(h.url)}" target="_blank">#${h.number} on GitHub ↗</a></b><span class="idchip">${isPR ? "PULL REQUEST" : "ISSUE"} · ${esc(h.state.toUpperCase())}</span></div>
+    <div style="font-size:12.5px;margin-top:4px">opened by <b>@${esc(h.author)}</b> · ${esc((h.created || "").slice(0, 10))} · ${h.comments ?? 0} comments</div>
+    <div class="chips">${h.labels.map((l) => `<span class="chip">${esc(l)}</span>`).join("") || '<span class="chip">no labels</span>'}</div>
+    <dl class="kv">
+      <dt>Lives in</dt><dd>${b.modules[0] ? `<code>${esc(b.modules[0].module)}</code>` : "–"}</dd>
+      <dt>Start with</dt><dd>${b.files[0] ? `<code>${esc(b.files[0].file.split("/").pop())}</code>` : "–"}</dd>
+      <dt>Ask first</dt><dd>${b.experts[0] ? `@${esc(b.experts[0].login)}` : "–"}</dd>
+      <dt>Linked</dt><dd>${b.linked.length ? b.linked.map((l) => `${l.kind} #${l.number} <small>(${l.via.toLowerCase()})</small>`).join(", ") : "nothing yet: briefing comes from module connections"}</dd>
+      <dt>Notes</dt><dd>${notes.length ? notes.map((x) => esc(x.text)).join("<br>") : "none yet: agents add them with <code>remember()</code>"}</dd>
+    </dl>`;
 }
 
-function drawGraph(n, b) {
-  const edges = [
-    ...q(`MATCH (i:Item {number: $n})-[r]->(x) RETURN i._id AS a, type(r) AS t, x._id AS b`, { n }),
-    ...q(`MATCH (x)-[r]->(i:Item {number: $n}) RETURN x._id AS a, type(r) AS t, i._id AS b`, { n }),
-    ...q(`MATCH (m:Module)<-[:PART_OF]-(f:File)<-[:TOUCHES]-(pr:PullRequest)<-[:OPENED]-(u:User)
-          WHERE m.path IN $mods AND f.path IN $files
-          RETURN f._id AS f, m._id AS m, pr._id AS pr, u._id AS u LIMIT 40`, { mods: b.mods, files: b.files.slice(0, 5).map((f) => f.file) })
-        .flatMap((r) => [{ a: r.f, t: "PART_OF", b: r.m }, { a: r.pr, t: "TOUCHES", b: r.f }, { a: r.u, t: "OPENED", b: r.pr }]),
-  ];
-  const color = { Issue: "#c990c0", PullRequest: "#d8c3a5", User: "#ffdf81", Label: "#f79767", File: "#f16667", Module: "#57c7e3", Note: "#8dcc93", Repo: "#a5abb6" };
-  const ids = new Set(), nodes = [], seenE = new Set(), es = [];
-  for (const e of edges) for (const id of [e.a, e.b]) if (!ids.has(id)) {
-    ids.add(id);
-    const nd = NODES.get(id), lab = nd.labels.find((l) => color[l]) || nd.labels[0], p = nd.props;
-    const cap = p.login || p.name || p.path || String(p.number ?? lab);
-    nodes.push({ id, label: cap.length > 28 ? cap.slice(0, 27) + "…" : cap, title: `${nd.labels.join(":")}\n${p.title || p.path || p.login || p.name || ""}`,
-      color: { background: color[lab] || "#ccc", border: "#00000022" }, shape: "dot", size: p.number === n ? 26 : lab === "Module" ? 20 : 13, font: { size: 12 } });
-  }
-  for (const e of edges) { const k = `${e.a}-${e.t}-${e.b}`; if (!seenE.has(k)) { seenE.add(k); es.push({ from: e.a, to: e.b, label: e.t, arrows: "to", font: { size: 9, color: "#7a8794" }, color: "#b9c3cc" }); } }
-  if (network) network.destroy();
-  network = new vis.Network($("net"), { nodes, edges: es }, { physics: { barnesHut: { springLength: 120 }, stabilization: { iterations: 200 } }, interaction: { hover: true } });
-}
-
-// ---------- what-if: replay before the fix, inside a transaction that rolls back ----------
-function whatIf(b) {
-  const box = $("whatif");
-  const fix = b.linked.find((l) => l.kind === "PR" && l.via === "CLOSES");
-  if (!fix || b.head.kinds.includes("PullRequest")) { box.hidden = true; return; }
-  box.hidden = false;
-  box.innerHTML = `<h2>Time machine</h2><p>PR <b>#${fix.number}</b> fixed this issue. Would IssueGraph have pointed a newcomer to the right code <i>before</i> that PR existed?</p>
-    <button id="replay">Replay without PR #${fix.number}</button> <span class="why" style="display:inline">runs in a Relate transaction: DETACH DELETE, re-query, rollback</span>`;
-  $("replay").onclick = () => {
-    const truthRows = q(`MATCH (pr:PullRequest {number: $p}) OPTIONAL MATCH (u:User)-[:OPENED]->(pr)
-      OPTIONAL MATCH (pr)-[:TOUCHES]->(f:File)-[:PART_OF]->(m:Module)
-      RETURN u.login AS author, collect(DISTINCT f.path) AS files, collect(DISTINCT m.path) AS modules`, { p: fix.number })[0];
-    const truth = { author: truthRows.author, files: new Set(truthRows.files), modules: new Set(truthRows.modules) };
-    db.begin();
-    let before;
-    try {
-      q(`MATCH (pr:PullRequest {number: $p}) DETACH DELETE pr`, { p: fix.number });
-      before = briefing(b.head.number);
-    } finally { db.rollback(); }
-    render(before, truth);
-    drawGraph(b.head.number, before);
-    const hits = [before.modules.slice(0, 3).some((m) => truth.modules.has(m.module)), before.files.some((f) => truth.files.has(f.file)), before.experts.some((e) => e.login === truth.author)];
-    box.innerHTML = `<h2>Time machine · showing the graph <i>before</i> PR #${fix.number}</h2>
-      <p>Module ${hits[0] ? "✅" : "❌"} · File ${hits[1] ? "✅" : "❌"} · Fix author ${hits[2] ? "✅" : "❌"}: green ticks below mark what the real fix touched. The transaction was rolled back, so the graph is unchanged.</p>
-      <button class="ghost" id="back">Back to today</button>`;
-    $("back").onclick = () => select(b.head.number);
-  };
-}
-
-function select(n) {
-  document.querySelectorAll("#issues li").forEach((li) => li.classList.toggle("sel", +li.dataset.n === n));
-  const b = briefing(n);
-  if (!b.head) return;
-  render(b); drawGraph(n, b); whatIf(b);
-  history.replaceState(null, "", `#${n}`);
-}
-
-function listIssues() {
-  const rows = q(`MATCH (i:Issue)
+/* ================= queue ================= */
+let QUEUE = [], filterMode = "all";
+function buildQueue() {
+  QUEUE = q(`MATCH (i:Issue)
     OPTIONAL MATCH (i)-[:MENTIONS]->(m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
     OPTIONAL MATCH (fx:PullRequest)-[:CLOSES]->(i)
-    RETURN i.number AS number, i.title AS title, i.state AS state, count(DISTINCT pr) AS ctx, count(DISTINCT fx) AS fixed
+    OPTIONAL MATCH (i)-[:MENTIONS]->(mm:Module)
+    RETURN i.number AS number, i.title AS title, i.state AS state, count(DISTINCT pr) AS ctx, count(DISTINCT fx) AS fixed, collect(DISTINCT mm.name)[0] AS mod
     ORDER BY fixed DESC, ctx DESC, number DESC`);
-  const render = (f) => {
-    $("issues").innerHTML = rows.filter((r) => !f || String(r.number).includes(f) || r.title.toLowerCase().includes(f))
-      .map((r) => `<li data-n="${r.number}"><span class="num">#${r.number}</span> ${esc(r.title.replace(/^\[\w+\]:\s*/, ""))}
-        <div class="meta"><span class="pill ${r.state}">${r.state}</span>${r.fixed ? '<span class="pill">has fix · time machine</span>' : ""} ${r.ctx} related PRs</div></li>`).join("");
-    document.querySelectorAll("#issues li").forEach((li) => li.onclick = () => select(+li.dataset.n));
-  };
-  render(""); $("filter").oninput = (e) => render(e.target.value.toLowerCase().trim());
+  renderQueue();
+}
+const ICON = [["var(--pink)", "B"], ["var(--blue)", "F"], ["var(--yellow)", "D"], ["var(--green)", "P"]];
+function renderQueue() {
+  const f = $("filter").value.toLowerCase().trim();
+  const rows = QUEUE.filter((r) => (filterMode === "all" || (filterMode === "open" && r.state === "open") || (filterMode === "fixed" && r.fixed))
+    && (!f || String(r.number).includes(f) || r.title.toLowerCase().includes(f)));
+  $("qcount").textContent = `${rows.length} issues`;
+  $("queue").innerHTML = rows.map((r) => {
+    const t = r.title.toLowerCase(), ic = t.includes("bug") || t.includes("crash") ? ICON[0] : t.startsWith("feat") ? ICON[1] : t.includes("doc") ? ICON[2] : ICON[3];
+    return `<button class="q${current === r.number ? " sel" : ""}" data-n="${r.number}"><span class="ic" style="background:${ic[0]}">${r.fixed ? "✓" : ic[1]}</span>
+      <span class="t"><b>${esc(cleanTitle(r.title))}</b><span>${r.mod ? esc(r.mod) + " · " : ""}${r.ctx} related PRs${r.fixed ? " · has a fix" : ""}</span></span>
+      <span class="tag">#${r.number}</span></button>`;
+  }).join("") || `<p class="empty">no matches</p>`;
+  $("queue").querySelectorAll(".q").forEach((el) => el.onclick = () => select(+el.dataset.n));
 }
 
-// ---------- cypher console ----------
+/* ================= right rail: calendar + timeline + time machine ================= */
+let calMonth = null, RELATED = [];
+function relatedActivity(b) {
+  const nums = new Set();
+  b.linked.forEach((l) => nums.add(l.number));
+  b.files.forEach((f) => (f.nums || []).forEach((x) => nums.add(x)));
+  b.similar.forEach((s) => nums.add(s.number));
+  nums.add(b.head.number);
+  return q(`MATCH (i:Item) WHERE i.number IN $nums OPTIONAL MATCH (u:User)-[:OPENED]->(i)
+    RETURN i.number AS number, i.title AS title, i.created_at AS at, u.login AS who, CASE WHEN i:PullRequest THEN 'PR' ELSE 'Issue' END AS kind, i.state AS state
+    ORDER BY at DESC`, { nums: [...nums] }).map((r) => ({ ...r, closes: b.linked.some((l) => l.number === r.number && l.via === "CLOSES"), mine: r.number === b.head.number }));
+}
+function renderRail(b) {
+  RELATED = relatedActivity(b);
+  const d = new Date(RELATED[0]?.at || Date.now());
+  calMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+  renderCal();
+  $("tlcount").textContent = `${RELATED.length} items`;
+  $("timeline").innerHTML = RELATED.map((r) => `<div class="ev${r.closes ? " closes" : ""}${r.mine ? " mine" : ""}"><time>${esc((r.at || "").slice(5, 10).replace("-", "/"))}</time>
+    <div class="box"><span class="ic">${r.kind === "PR" ? "PR" : "#"}</span><div><b>${r.mine ? "This issue was opened" : `${r.kind} #${r.number} · ${esc(short(cleanTitle(r.title), 54))}`}</b>
+    <span>@${esc(r.who)} · ${r.closes ? "fixes this issue" : r.mine ? `#${r.number}` : r.state}</span></div></div></div>`).join("");
+  renderTM(b);
+}
+function renderCal() {
+  const y = calMonth.getUTCFullYear(), m = calMonth.getUTCMonth();
+  $("calname").textContent = calMonth.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+  const days = {};
+  for (const r of RELATED) if (r.at && r.at.startsWith(`${y}-${String(m + 1).padStart(2, "0")}`)) { const dd = +r.at.slice(8, 10); days[dd] = (days[dd] || 0) + 1; }
+  const mine = RELATED.find((r) => r.mine)?.at || "";
+  const first = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, len = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  let html = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"].map((x) => `<div class="dow">${x}</div>`).join("");
+  for (let i = 0; i < first; i++) html += `<div></div>`;
+  for (let dd = 1; dd <= len; dd++) {
+    const isMine = mine.startsWith(`${y}-${String(m + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`);
+    html += `<div class="d${days[dd] ? " act" : ""}${isMine ? " hot" : ""}${(first + dd - 1) % 7 >= 5 ? " muted" : ""}" title="${days[dd] ? days[dd] + " related item(s)" : ""}">${dd}</div>`;
+  }
+  $("cal").innerHTML = html;
+}
+$("calprev").onclick = () => { calMonth.setUTCMonth(calMonth.getUTCMonth() - 1); renderCal(); };
+$("calnext").onclick = () => { calMonth.setUTCMonth(calMonth.getUTCMonth() + 1); renderCal(); };
+
+function renderTM(b) {
+  const fix = b.linked.find((l) => l.kind === "PR" && l.via === "CLOSES");
+  const tm = $("tm");
+  if (state.truth) {
+    const t = state.truth, bb = state.before;
+    const hits = [bb.modules.slice(0, 3).some((m) => t.modules.has(m.module)), bb.files.some((f) => t.files.has(f.file)), bb.experts.some((e) => e.login === t.author)];
+    tm.innerHTML = `<h3>Before PR #${t.pr}</h3><p>Predicted without the fix in the graph. The Relate transaction was rolled back, so nothing changed.</p>
+      <div class="score"><span class="${hits[0] ? "y" : "n"}">module ${hits[0] ? "✓" : "✗"}</span><span class="${hits[1] ? "y" : "n"}">file ${hits[1] ? "✓" : "✗"}</span><span class="${hits[2] ? "y" : "n"}">fix author ${hits[2] ? "✓" : "✗"}</span></div>
+      <button class="pillbtn wide" id="tmback">Back to today</button>`;
+    $("tmback").onclick = () => { state = { truth: null, before: null }; refresh(); };
+    return;
+  }
+  if (!fix || b.head.kinds.includes("PullRequest")) {
+    tm.innerHTML = `<h3>Time machine</h3><p>This issue has no fix PR in the graph yet. Pick one tagged <b>has a fix</b> to replay it from before the fix existed.</p><button class="pillbtn wide" id="tmpick">Show fixed issues</button>`;
+    $("tmpick").onclick = () => setFilter("fixed");
+    return;
+  }
+  tm.innerHTML = `<h3>Time machine</h3><p>PR <b>#${fix.number}</b> fixed this. Would IssueGraph have found the right code <i>before</i> it existed?</p>
+    <button class="pillbtn wide" id="replay">Replay before the fix</button>`;
+  $("replay").onclick = () => replay(b, fix.number);
+}
+function replay(b, pr) {
+  const tr = q(`MATCH (pr:PullRequest {number: $p}) OPTIONAL MATCH (u:User)-[:OPENED]->(pr)
+    OPTIONAL MATCH (pr)-[:TOUCHES]->(f:File)-[:PART_OF]->(m:Module)
+    RETURN u.login AS author, collect(DISTINCT f.path) AS files, collect(DISTINCT m.path) AS modules`, { p: pr })[0];
+  db.begin();
+  let before;
+  try { q(`MATCH (pr:PullRequest {number: $p}) DETACH DELETE pr`, { p: pr }); before = briefing(b.head.number); }
+  finally { db.rollback(); }
+  state = { truth: { pr, author: tr.author, files: new Set(tr.files), modules: new Set(tr.modules) }, before };
+  refresh();
+}
+
+/* ================= context map: excalidraw-style rings of hops (rough.js + Virgil) ================= */
+const EX = { stroke: "#1e1e1e", ok: "#2f9e44", sel: "#6965db" };
+const KIND = {
+  module:  { ring: 1, fill: "#a5d8ff", shape: "rect",    label: "Modules",  icon: '<rect x="4" y="5" width="16" height="14" rx="2"/>' },
+  link:    { ring: 1, fill: "#ffd8a8", shape: "diamond", label: "Linked",   icon: '<path d="M12 3l9 9-9 9-9-9z"/>' },
+  label:   { ring: 1, fill: null,      shape: "ellipse", label: "Labels",   icon: '<path d="M4 12l8-8h8v8l-8 8z"/><circle cx="16" cy="8" r="1.3"/>' },
+  file:    { ring: 2, fill: "#ffc9c9", shape: "rect",    label: "Files",    icon: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>' },
+  similar: { ring: 2, fill: "#eebefa", shape: "rect",    label: "Similar",  icon: '<path d="M4 9c3-3 5 3 8 0s5 3 8 0M4 15c3-3 5 3 8 0s5 3 8 0"/>', dashed: true },
+  pr:      { ring: 3, fill: "#ffec99", shape: "diamond", label: "PRs",      icon: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4"/>' },
+  person:  { ring: 4, fill: "#b2f2bb", shape: "ellipse", label: "People",   icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>' },
+};
+const RY = [0, 118, 222, 318, 408], STRETCH = 1.75;  // ellipse rings: wide canvas, short height
+let hidden = new Set(["label"]), view = { x: 0, y: 0, k: 1 }, mapData = null, pinned = null;
+const measure = (() => { const c = document.createElement("canvas").getContext("2d"); return (t, px) => { c.font = `${px}px Virgil, cursive`; return c.measureText(t).width; }; })();
+let seedOf = (s) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 2 ** 31) || 1; };
+
+function mapTree(b) {
+  const t = state.truth;
+  const root = { id: "root", kind: "root", name: `#${b.head.number}`, sub: cleanTitle(b.head.title), children: [], url: b.head.url };
+  const add = (parent, node) => { node.parent = parent; node.children = []; parent.children.push(node); return node; };
+  const modNodes = {};
+  const anyConn = b.modules.some((x) => !x.why.startsWith("fallback"));
+  for (const m of b.modules) {
+    const fb = m.why.startsWith("fallback");
+    if (fb && anyConn) continue;
+    modNodes[m.module] = add(root, { id: "m:" + m.module, kind: "module", name: m.name || m.module.split("/").pop(), sub: m.module, why: m.why, edge: fb ? "guess" : m.why.startsWith("linked") ? "via linked PR" : "MENTIONS", guess: fb, ok: t && t.modules.has(m.module) });
+  }
+  for (const l of b.linked) add(root, { id: "l:" + l.number, kind: "link", name: `${l.kind} #${l.number}`, sub: cleanTitle(l.title), edge: l.via, url: `https://github.com/medusajs/medusa/${l.kind === "PR" ? "pull" : "issues"}/${l.number}` });
+  for (const lab of b.head.labels) add(root, { id: "lab:" + lab, kind: "label", name: lab, edge: "LABELED" });
+  const fileNodes = {}, fileRows = b.files.slice(0, 8);
+  for (const f of fileRows) fileNodes[f.file] = add(modNodes[f.module] || root, { id: "f:" + f.file, kind: "file", name: f.name || f.file.split("/").pop(), sub: f.file, why: f.why, edge: "PART_OF", ok: t && t.files.has(f.file) });
+  const byName = Object.fromEntries(Object.values(modNodes).map((m) => [m.name, m]));
+  for (const s of b.similar.slice(0, 4)) {
+    const p = s.via.map((v) => byName[v]).find(Boolean) || root;
+    add(p, { id: "s:" + s.number, kind: "similar", name: `#${s.number}`, sub: cleanTitle(s.title), why: "shares " + s.via.join(", "), edge: "shares", url: `https://github.com/medusajs/medusa/issues/${s.number}` });
+  }
+  if (fileRows.length) {
+    const prs = q(`MATCH (pr:PullRequest)-[:TOUCHES]->(f:File) WHERE f.path IN $files OPTIONAL MATCH (u:User)-[:OPENED]->(pr)
+      RETURN pr.number AS number, pr.title AS title, f.path AS file, u.login AS who ORDER BY number DESC`, { files: fileRows.map((f) => f.file) });
+    const seenPr = new Set(), seenU = new Set(); let count = 0;
+    for (const r of prs) {
+      if (seenPr.has(r.number) || count >= 12) continue;
+      seenPr.add(r.number); count++;
+      const prn = add(fileNodes[r.file], { id: "p:" + r.number, kind: "pr", name: `#${r.number}`, sub: cleanTitle(r.title), edge: "TOUCHES", url: `https://github.com/medusajs/medusa/pull/${r.number}`, ok: t && false });
+      if (r.who && !seenU.has(r.who)) { seenU.add(r.who); add(prn, { id: "u:" + r.who, kind: "person", name: "@" + short(r.who.replace("[bot]", "·bot"), 16), sub: r.who.endsWith("[bot]") ? "bot account" : "contributor", edge: "OPENED", url: `https://github.com/${r.who}`, ok: t && t.author === r.who }); }
+    }
+  }
+  return root;
+}
+
+function layout(root) {
+  const vis = (n) => !hidden.has(n.kind);
+  const weigh = (n) => (n.w = n.children.filter(vis).reduce((s, c) => s + weigh(c), 0) || 1);
+  weigh(root);
+  const out = [];
+  const place = (n, a0, a1) => {
+    n.a = (a0 + a1) / 2;
+    const ry = n.kind === "root" ? 0 : RY[KIND[n.kind].ring];
+    n.x = Math.cos(n.a) * ry * STRETCH; n.y = Math.sin(n.a) * ry;
+    const fs = n.kind === "root" ? 26 : n.kind === "module" ? 18 : 15;
+    const txt = n.kind === "root" ? n.name : short(n.name, 22);
+    n.label = txt; n.fs = fs;
+    const tw = measure(txt, fs);
+    if (n.kind === "root") { n.w2 = Math.max(tw + 70, 170); n.h2 = 92; }
+    else if (KIND[n.kind].shape === "diamond") { n.w2 = tw + 46; n.h2 = 46; }
+    else if (KIND[n.kind].shape === "ellipse") { n.w2 = tw + 34; n.h2 = 40; }
+    else { n.w2 = tw + 26; n.h2 = n.kind === "module" ? 46 : 38; }
+    out.push(n);
+    const kids = n.children.filter(vis);
+    if (!kids.length) return;
+    // keep each subtree in a fan near its parent (≈26° per leaf) instead of wrapping round the circle
+    const range = n.kind === "root" ? a1 - a0 : Math.min(a1 - a0, Math.PI, 0.5 * n.w);
+    let a = n.kind === "root" ? a0 : n.a - range / 2;
+    for (const c of kids) { const span = range * (c.w / n.w); place(c, a, a + span); a += span; }
+  };
+  // rotate so the biggest first-ring subtree is centred at the top
+  const kids0 = root.children.filter(vis);
+  let start = -Math.PI / 2;
+  if (kids0.length) {
+    let acc = 0, best = kids0[0], bestMid = 0;
+    for (const c of kids0) { const span = 2 * Math.PI * c.w / root.w; if (c.w >= best.w && c === kids0.reduce((x, y) => (y.w > x.w ? y : x))) { best = c; bestMid = acc + span / 2; } acc += span; }
+    start = -Math.PI / 2 - bestMid;
+  }
+  place(root, start, start + 2 * Math.PI);
+  return out;
+}
+
+function edgePoint(n, toward) {  // where a line from `toward` enters node n's box (good enough for rough shapes)
+  const dx = toward.x - n.x, dy = toward.y - n.y, L = Math.hypot(dx, dy) || 1;
+  const sx = (n.w2 / 2) / Math.abs(dx / L || 1e-6), sy = (n.h2 / 2) / Math.abs(dy / L || 1e-6);
+  const s = Math.min(sx, sy) * (KIND[n.kind]?.shape === "diamond" || KIND[n.kind]?.shape === "ellipse" || n.kind === "root" ? 0.82 : 1);
+  return [n.x + dx / L * s, n.y + dy / L * s];
+}
+
+function drawMap(fit = true) {
+  if (!current || typeof rough === "undefined") return;
+  const b = state.before || briefing(current);
+  const root = mapTree(b);
+  const nodes = layout(root);
+  const bb = nodes.reduce((m, n) => ({ x0: Math.min(m.x0, n.x - n.w2 / 2), x1: Math.max(m.x1, n.x + n.w2 / 2), y0: Math.min(m.y0, n.y - n.h2 / 2), y1: Math.max(m.y1, n.y + n.h2 / 2) }), { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 });
+  mapData = { nodes, root, bb };
+  const svg = $("map"), NS = "http://www.w3.org/2000/svg";
+  svg.innerHTML = "";
+  const rc = rough.svg(svg);
+  const vp = document.createElementNS(NS, "g"); vp.id = "vp"; svg.appendChild(vp);
+  const mk = (tag, attrs = {}, parent = vp) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); parent.appendChild(el); return el; };
+  const text = (parent, x, y, str, size, extra = {}) => { const t = mk("text", { x, y, "font-size": size, "text-anchor": "middle", "dominant-baseline": "central", ...extra }, parent); t.textContent = str; return t; };
+
+  // rings (hand-drawn dashed ellipses) + their handwritten names
+  const used = new Set(nodes.filter((n) => n.kind !== "root").map((n) => KIND[n.kind].ring));
+  const ringName = { 1: "modules & links", 2: "files", 3: "pull requests", 4: "people" };
+  for (const r of [1, 2, 3, 4]) if (used.has(r)) {
+    vp.appendChild(rc.ellipse(0, 0, RY[r] * STRETCH * 2, RY[r] * 2, { stroke: "#ced4da", strokeWidth: 1, roughness: 1.2, strokeLineDash: [6, 9], seed: r }));
+    text(vp, 0, -RY[r] - 2, ringName[r], 14, { fill: "#adb5bd", class: "lab" }).style.fill = "#adb5bd";
+  }
+  // edges: hand-drawn curved arrows with labels
+  for (const n of nodes) if (n.parent) {
+    const p = n.parent, g = mk("g", { class: "edge", "data-id": n.id });
+    const [x1, y1] = edgePoint(p, n), [x2, y2] = edgePoint(n, p);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, bend = 0.12;
+    const cx = mx - (y2 - y1) * bend, cy = my + (x2 - x1) * bend;
+    const o = { stroke: n.guess ? "#adb5bd" : EX.stroke, strokeWidth: 1.3, roughness: 1.1, seed: seedOf(n.id), ...(n.guess ? { strokeLineDash: [5, 6] } : {}) };
+    g.appendChild(rc.curve([[x1, y1], [cx, cy], [x2, y2]], o));
+    const ang = Math.atan2(y2 - cy, x2 - cx), ah = 11;
+    for (const s of [-1, 1]) g.appendChild(rc.line(x2, y2, x2 - ah * Math.cos(ang + s * 0.45), y2 - ah * Math.sin(ang + s * 0.45), o));
+    text(g, cx, cy - 8, n.edge || "", 12, { class: "elab" });
+  }
+  // nodes
+  nodes.forEach((n) => {
+    const k = KIND[n.kind] || {}, g = mk("g", { class: "node", "data-id": n.id, transform: `translate(${n.x},${n.y})` });
+    const stroke = n.ok ? EX.ok : EX.stroke, sw = n.ok ? 2.6 : 1.5, seed = seedOf(n.id);
+    const base = { stroke, strokeWidth: sw, roughness: 1.15, seed, fillStyle: "hachure", hachureGap: 6, fillWeight: 1.1, ...(k.dashed ? { strokeLineDash: [6, 5] } : {}), ...(n.guess ? { strokeLineDash: [5, 5] } : {}) };
+    const w = n.w2, h = n.h2;
+    if (n.kind === "root") g.appendChild(rc.ellipse(0, 0, w, h, { ...base, fill: "#ffec99", fillStyle: "cross-hatch", hachureGap: 7, strokeWidth: 2.2, roughness: 1.3 }));
+    else if (k.shape === "diamond") g.appendChild(rc.polygon([[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]], { ...base, fill: k.fill }));
+    else if (k.shape === "ellipse") g.appendChild(rc.ellipse(0, 0, w, h, { ...base, ...(k.fill ? { fill: k.fill } : {}) }));
+    else { const r = 8; g.appendChild(rc.path(`M${-w / 2 + r},${-h / 2} L${w / 2 - r},${-h / 2} Q${w / 2},${-h / 2} ${w / 2},${-h / 2 + r} L${w / 2},${h / 2 - r} Q${w / 2},${h / 2} ${w / 2 - r},${h / 2} L${-w / 2 + r},${h / 2} Q${-w / 2},${h / 2} ${-w / 2},${h / 2 - r} L${-w / 2},${-h / 2 + r} Q${-w / 2},${-h / 2} ${-w / 2 + r},${-h / 2}Z`, { ...base, fill: k.fill })); }
+    text(g, 0, n.kind === "root" ? -10 : 1, n.label, n.fs, { class: "lab" });
+    if (n.kind === "root") text(g, 0, 18, short(n.sub, 34), 13, { class: "lab", style: "fill:#495057" });
+    if (n.ok) { const c = rc.path(`M${w / 2 - 4},${-h / 2 - 2} l6,7 l12,-16`, { stroke: EX.ok, strokeWidth: 2.6, roughness: 0.8, seed }); g.appendChild(c); }
+    // excalidraw selection box with corner handles (shown on hover/pin)
+    const sel = mk("g", { class: "sel" }, g), pad = 7;
+    mk("rect", { x: -w / 2 - pad, y: -h / 2 - pad, width: w + 2 * pad, height: h + 2 * pad, fill: "none", stroke: EX.sel, "stroke-width": 1, "stroke-dasharray": "4 3", rx: 2 }, sel);
+    for (const [hx, hy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mk("rect", { x: hx * (w / 2 + pad) - 4, y: hy * (h / 2 + pad) - 4, width: 8, height: 8, fill: "#fff", stroke: EX.sel, "stroke-width": 1, rx: 2 }, sel);
+    // invisible hit area
+    mk("rect", { x: -w / 2 - 4, y: -h / 2 - 4, width: w + 8, height: h + 8, fill: "transparent" }, g);
+  });
+  if (fit) fitView();
+  applyView();
+  svg.querySelectorAll(".node").forEach((el) => {
+    el.onmouseenter = () => trace(el.dataset.id, true);
+    el.onmouseleave = () => { pinned ? trace(pinned, true) : untrace(); };
+    el.onclick = (e) => { e.stopPropagation(); pinned = el.dataset.id; trace(pinned, true); inspect(pinned); };
+  });
+  const counts = {}; nodes.forEach((n) => counts[n.kind] = (counts[n.kind] || 0) + 1);
+  $("mapsub").textContent = `#${b.head.number} · ${nodes.length} shapes · ${Object.keys(KIND).filter((k) => counts[k]).map((k) => `${counts[k]} ${KIND[k].label.toLowerCase()}`).join(" · ")}`;
+  $("maphint").innerHTML = state.truth ? `⏱ graph before PR #${state.truth.pr} · <b style="color:${EX.ok}">green</b> = what the real fix touched` : "hover to trace · click to pin · drag to pan · scroll to zoom";
+  const allKinds = new Set(); (function walk(x) { allKinds.add(x.kind); x.children.forEach(walk); })(root);
+  $("legend").innerHTML = Object.entries(KIND).filter(([k]) => allKinds.has(k)).map(([k, v]) => `<button data-k="${k}" class="${hidden.has(k) ? "" : "on"}" title="show/hide ${v.label.toLowerCase()}"><svg viewBox="0 0 24 24">${v.icon}</svg>${v.label}</button>`).join("") +
+    `<span class="sep"></span><button id="tm-map" title="time machine">${state.truth ? "⏱ Back to today" : "⏱ Before the fix"}</button>`;
+  $("legend").querySelectorAll("button[data-k]").forEach((btn) => btn.onclick = () => { hidden.has(btn.dataset.k) ? hidden.delete(btn.dataset.k) : hidden.add(btn.dataset.k); drawMap(false); });
+  const fix = b.linked.find((l) => l.kind === "PR" && l.via === "CLOSES");
+  const tmb = $("tm-map");
+  if (state.truth) tmb.onclick = () => { state = { truth: null, before: null }; refresh(); };
+  else if (fix && !b.head.kinds.includes("PullRequest")) tmb.onclick = () => replay(briefing(current), fix.number);
+  else { tmb.disabled = true; tmb.style.opacity = .4; tmb.title = "no fix PR for this issue yet"; }
+  if (pinned && nodes.some((n) => n.id === pinned)) { trace(pinned, true); inspect(pinned); } else { pinned = null; $("inspector").hidden = true; }
+}
+function chain(id) { const n = mapData.nodes.find((x) => x.id === id); const out = []; for (let c = n; c; c = c.parent) out.push(c); return out; }
+function trace(id) {
+  const ids = new Set(chain(id).map((c) => c.id));
+  const n = mapData.nodes.find((x) => x.id === id);
+  (function down(x) { x.children.forEach((c) => { if (!hidden.has(c.kind)) { ids.add(c.id); down(c); } }); })(n);
+  const svg = $("map"); svg.classList.add("dim");
+  svg.querySelectorAll(".node").forEach((el) => { el.classList.toggle("lit", ids.has(el.dataset.id)); el.classList.toggle("focus", el.dataset.id === id); el.classList.toggle("pinned", el.dataset.id === pinned); });
+  svg.querySelectorAll(".edge").forEach((el) => el.classList.toggle("lit", ids.has(el.dataset.id)));
+}
+function untrace() { const svg = $("map"); svg.classList.remove("dim"); svg.querySelectorAll(".lit,.focus,.pinned").forEach((el) => el.classList.remove("lit", "focus", "pinned")); }
+function inspect(id) {
+  const c = chain(id), n = c[0], k = KIND[n.kind];
+  const trail = c.slice().reverse().map((x, i, arr) => `<span>${esc(short(x.kind === "root" ? x.name : x.label || x.name, 18))}</span>${i < arr.length - 1 ? `<em>${esc(arr[i + 1].edge || "")} →</em>` : ""}`).join("");
+  const box = $("inspector"); box.hidden = false;
+  box.innerHTML = `<button class="x" id="px">×</button><div class="k">${n.kind === "root" ? "the issue" : k.label.replace(/s$/, "")}</div>
+    <h4>${esc(n.name)}${n.ok ? ` <span style="color:${EX.ok};font-size:16px">✓ real fix</span>` : ""}</h4>
+    ${n.sub ? `<div class="sub">${esc(n.sub)}</div>` : ""}
+    ${n.why ? `<div class="whyline"><b>why</b> · ${esc(n.why.replace(/^fallback: /, "guess: "))}</div>` : ""}
+    ${c.length > 1 ? `<div class="k" style="margin-top:4px">path to the issue</div><div class="trail">${trail}</div>` : ""}
+    <div style="display:flex;gap:14px;margin-top:4px">${n.url ? `<a href="${esc(n.url)}" target="_blank">Open on GitHub ↗</a>` : ""}${n.kind === "similar" ? `<a href="#" id="opensim">Brief me on it →</a>` : ""}</div>`;
+  $("px").onclick = () => { pinned = null; untrace(); box.hidden = true; };
+  const os = $("opensim"); if (os) os.onclick = (e) => { e.preventDefault(); select(+n.name.slice(1)); show("map"); };
+}
+(() => {  // pan + zoom
+  const svg = $("map"); let drag = null;
+  svg.addEventListener("pointerdown", (e) => { if (e.target.closest(".node")) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; svg.classList.add("grabbing"); svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener("pointermove", (e) => { if (!drag) return; view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; applyView(); });
+  svg.addEventListener("pointerup", () => { if (drag && Math.abs(view.x - drag.vx) + Math.abs(view.y - drag.vy) < 3) { pinned = null; untrace(); $("inspector").hidden = true; } drag = null; svg.classList.remove("grabbing"); });
+  svg.addEventListener("wheel", (e) => { e.preventDefault(); view.k = Math.min(3, Math.max(0.3, view.k * (e.deltaY < 0 ? 1.1 : 0.9))); applyView(); }, { passive: false });
+  $("zin").onclick = () => { view.k = Math.min(3, view.k * 1.2); applyView(); };
+  $("zout").onclick = () => { view.k = Math.max(0.3, view.k / 1.2); applyView(); };
+  $("zreset").onclick = () => { fitView(); applyView(); };
+})();
+function fitView() {
+  const svg = $("map"), W = svg.clientWidth || 1200, H = svg.clientHeight || 700;
+  const bb = mapData?.bb || { x0: -700, x1: 700, y0: -420, y1: 420 }, pad = 70, top = 60;
+  const k = Math.min(1.25, (W - 2 * pad) / (bb.x1 - bb.x0), (H - top - pad) / (bb.y1 - bb.y0));
+  view = { k, x: -((bb.x0 + bb.x1) / 2) * k, y: -((bb.y0 + bb.y1) / 2) * k + top / 2 };
+}
+function applyView() { const svg = $("map"), vp = $("vp"); if (vp) vp.setAttribute("transform", `translate(${svg.clientWidth / 2 + view.x},${svg.clientHeight / 2 + view.y}) scale(${view.k})`); $("zreset").textContent = Math.round(view.k * 100) + "%"; }
+
+/* ================= cypher + backtest ================= */
 const EXAMPLES = {
   "Who should I ask about payments?": `MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module {name: 'payment'})
 WHERE NOT u.login ENDS WITH '[bot]'
 RETURN u.login AS person, count(DISTINCT pr) AS prs ORDER BY prs DESC`,
   "Hottest modules": `MATCH (m:Module)<-[:PART_OF]-(:File)<-[t:TOUCHES]-(pr:PullRequest)
 RETURN m.path AS module, count(DISTINCT pr) AS prs, sum(t.additions + t.deletions) AS churn ORDER BY prs DESC LIMIT 10`,
-  "Open issues nobody has linked a PR to": `MATCH (i:Issue {state: 'open'}) WHERE NOT (i)<-[:CLOSES|REFERENCES]-(:PullRequest)
+  "Open issues nobody linked a PR to": `MATCH (i:Issue {state: 'open'}) WHERE NOT (i)<-[:CLOSES|REFERENCES]-(:PullRequest)
 RETURN i.number AS issue, i.title AS title ORDER BY issue DESC LIMIT 10`,
   "Issue → fix → files (3 hops)": `MATCH (i:Issue)<-[:CLOSES]-(pr:PullRequest)-[:TOUCHES]->(f:File)
 RETURN i.number AS issue, pr.number AS fix, collect(f.name)[0..4] AS files LIMIT 10`,
@@ -288,36 +779,73 @@ function runCypher() {
   const t = performance.now();
   try {
     const rows = q($("cy").value);
-    const ms = (performance.now() - t).toFixed(1);
-    $("cyinfo").style.display = "inline"; $("cyinfo").textContent = `${rows.length} rows in ${ms} ms, in your browser`;
+    $("cyinfo").textContent = `${rows.length} rows in ${(performance.now() - t).toFixed(1)} ms, computed in your browser`;
     if (!rows.length) { $("cyout").innerHTML = `<p class="empty">no rows</p>`; return; }
-    const cols = Object.keys(rows[0]);
-    const fmt = (v) => typeof v === "object" && v !== null ? JSON.stringify(v) : v;
+    const cols = Object.keys(rows[0]), fmt = (v) => typeof v === "object" && v !== null ? JSON.stringify(v) : v;
     $("cyout").innerHTML = `<table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${rows.slice(0, 50).map((r) => `<tr>${cols.map((c) => `<td>${esc(fmt(r[c]))}</td>`).join("")}</tr>`).join("")}</table>`;
-  } catch (e) { $("cyout").innerHTML = `<p style="color:#b00020">${esc(e.message)}</p>`; }
+  } catch (e) { $("cyinfo").textContent = ""; $("cyout").innerHTML = `<p style="color:#b00020;font-weight:600">${esc(e.message)}</p>`; }
 }
-
-async function backtest() {
+async function loadProof() {
   try {
     const r = await (await fetch("backtest.json")).json();
-    const f = (x) => `${x.hits}/${x.n} (${Math.round(x.rate * 100)}%)`;
-    for (const k of ["module@3", "file@8", "expert@5"])
-      $("bt").insertAdjacentHTML("beforeend", `<tr><td>${k}</td><td>${f(r.summary.issuegraph[k])}</td><td>${f(r.summary.popularity[k])}</td></tr>`);
-    $("btnote").textContent = `${r.cases} issue→fix pairs on ${r.repo}. expert@5 counts human-written fixes only. Reproduce: python -m issuegraph backtest ${r.repo}`;
-  } catch { $("btnote").textContent = "run python -m issuegraph backtest to generate backtest.json"; }
+    const names = { "module@3": "Right module", "file@8": "Right file", "expert@5": "Fix author" };
+    const hint = { "module@3": "in top 3", "file@8": "in top 8", "expert@5": "in top 5" };
+    $("proof").innerHTML = `<svg class="deco" style="right:-30px;top:-30px" width="170" height="170" viewBox="0 0 100 100"><path d="M38 0h24v38h38v24H62v38H38V62H0V38h38z" fill="var(--yellow-d)" transform="rotate(18 50 50)"/></svg>
+      <h3>IssueGraph <span style="background:var(--ink);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">black</span> vs popularity <span style="background:#fff;border-radius:999px;padding:2px 10px;font-size:12px">white</span></h3>` +
+      ["module@3", "file@8", "expert@5"].map((k) => {
+        const a = r.summary.issuegraph[k], b = r.summary.popularity[k];
+        return `<div class="meter"><div class="lab">${names[k]}<br><small style="font-weight:500;color:#00000099">${hint[k]}</small></div>
+          <div><div class="track"><div class="fill" style="width:${a.rate * 100}%;background:var(--ink)"></div></div><div class="track" style="margin-top:4px;height:14px"><div class="fill" style="width:${b.rate * 100}%;background:#fff"></div></div></div>
+          <div class="val">${Math.round(a.rate * 100)}%<br><small style="font-weight:600;color:#00000099">${Math.round(b.rate * 100)}%</small></div></div>`;
+      }).join("");
+    $("proofnote").innerHTML = `<b>${r.cases}</b> issue→fix pairs from ${esc(r.repo)}. Fix author counts human-written fixes only. Reproduce with <code>python -m issuegraph backtest ${esc(r.repo)}</code>.`;
+  } catch { $("proof").innerHTML = `<h3>Backtest</h3><p>Run <code>python -m issuegraph backtest</code> to generate results.</p>`; }
+}
+
+/* ================= navigation ================= */
+function show(v) {
+  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "view-" + v));
+  document.querySelectorAll(".nav[data-view]").forEach((n) => n.classList.toggle("on", n.dataset.view === v));
+  document.querySelector(".app").classList.toggle("wide", v === "map");
+  if (v === "map") { document.fonts.load("15px Virgil").catch(() => {}).finally(() => requestAnimationFrame(() => drawMap(true))); }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll("[data-view]").forEach((n) => n.onclick = () => show(n.dataset.view));
+document.querySelectorAll("[data-goto]").forEach((n) => n.onclick = (e) => { e.preventDefault(); show(n.dataset.goto); });
+function setFilter(f) { filterMode = f; document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.f === f)); renderQueue(); show("brief"); }
+document.querySelectorAll("#seg button").forEach((b) => b.onclick = () => setFilter(b.dataset.f));
+$("filter").oninput = renderQueue;
+$("filter").onkeydown = (e) => { if (e.key === "Enter") { const n = parseInt($("filter").value.replace("#", "")); if (n) select(n); else { const first = $("queue").querySelector(".q"); if (first) select(+first.dataset.n); } } };
+$("go").onclick = () => $("filter").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+
+function refresh() {
+  const b = briefing(current);
+  renderBrief(state.before || b);
+  renderRail(b);
+  renderQueue();
+  if ($("view-map").classList.contains("on")) drawMap(); else mapData = null;
+}
+function select(n) {
+  const b = briefing(n);
+  if (!b) { $("lede").textContent = `#${n} is not in this graph.`; return; }
+  current = n; state = { truth: null, before: null }; pinned = null;
+  history.replaceState(null, "", `#${n}`);
+  refresh();
 }
 
 try {
   await load();
-  listIssues();
-  $("chips").innerHTML = Object.keys(EXAMPLES).map((k) => `<button data-k="${esc(k)}">${esc(k)}</button>`).join("");
-  $("chips").querySelectorAll("button").forEach((btn) => btn.onclick = () => { $("cy").value = EXAMPLES[btn.dataset.k]; runCypher(); });
+  buildQueue();
+  $("examples").innerHTML = Object.keys(EXAMPLES).map((k) => `<button data-k="${esc(k)}">${esc(k)}</button>`).join("");
+  $("examples").querySelectorAll("button").forEach((btn) => btn.onclick = () => { $("cy").value = EXAMPLES[btn.dataset.k]; runCypher(); });
   $("run").onclick = runCypher;
   $("cy").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runCypher(); };
-  backtest();
-  select(+location.hash.slice(1) || 16978);
+  loadProof();
+  select(+location.hash.slice(1).split("/")[0] || 16978);
+  const params = new URLSearchParams(location.search);
+  if (params.get("view")) show(params.get("view"));
 } catch (e) {
-  $("status").textContent = "failed to start: " + e.message;
+  $("enginetxt").textContent = "failed to start: " + e.message;
   console.error(e);
 }
 </script>
