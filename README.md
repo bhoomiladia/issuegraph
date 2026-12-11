@@ -205,4 +205,4 @@ skills/issuegraph/SKILL.md   agent skill
 - The sample is the most recent ~300 items. Run `ingest` with a token for deeper history.
 - Multi-repo graphs (the same `User` across repos) need only a `repo` property on items.
 
-MIT licensed · Built by [Harsh Raj](https://github.com/Harshraj9142)
+MIT licensed · Built by [@bhoomiladia](https://github.com/bhoomiladia)
