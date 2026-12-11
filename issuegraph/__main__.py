@@ -9,6 +9,8 @@
   python -m issuegraph note 16978 "repro needs a region"  # write memory back to the graph
   python -m issuegraph viz 16978                         # interactive HTML graph
   python -m issuegraph cypher "MATCH (m:Module) RETURN m.path LIMIT 5"
+  python -m issuegraph backtest medusajs/medusa          # hide each fix PR, check predictions
+  python -m issuegraph export                            # docs/graph.json for the browser explorer
 """
 
 import argparse
@@ -31,9 +33,9 @@ def print_context(ctx):
     print(f"labels: {', '.join(ctx['labels']) or '-'}\n{ctx['url']}\n")
     sections = [
         ("Linked PRs / issues", ctx["linked"], lambda r: f"{r['kind']} #{r['number']} ({r['via']}, {r['state']}) {r['title']}"),
-        ("Modules involved", ctx["modules"], lambda r: f"{r['module']}  ({r['recent_prs']} recent PRs)"),
-        ("Start reading here", ctx["files"], lambda r: f"{r['file']}  ({r['prs']} PRs, churn {r['churn']})"),
-        ("Ask these people", ctx["experts"], lambda r: f"@{r['login']}  ({r['prs']} PRs in {', '.join(r['modules'])})"),
+        ("Modules involved", ctx["modules"], lambda r: f"{r['module']}  ({r['recent_prs']} recent PRs)\n      why: {r['why']}"),
+        ("Start reading here", ctx["files"], lambda r: f"{r['file']}  ({r['prs']} PRs, churn {r['churn']})\n      why: {r['why']}"),
+        ("Ask these people", ctx["experts"], lambda r: f"@{r['login']}  ({r['prs']} PRs)\n      why: {r['why']}"),
         ("Similar issues", ctx["similar"], lambda r: f"#{r['number']} [{r['state']}] {r['title']}  (via {', '.join(map(str, r['via']))})"),
         ("Notes from earlier sessions", ctx["notes"], lambda r: f"{r['at']} {r['author']}: {r['text']}"),
     ]
@@ -61,6 +63,8 @@ def main():
     p = sub.add_parser("note"); p.add_argument("number", type=int); p.add_argument("text"); p.add_argument("--author", default="cli")
     p = sub.add_parser("viz"); p.add_argument("number", type=int); p.add_argument("--out")
     p = sub.add_parser("cypher"); p.add_argument("query")
+    p = sub.add_parser("backtest"); p.add_argument("repo")
+    sub.add_parser("export")
     a = ap.parse_args()
 
     if a.cmd in ("ingest", "build"):
@@ -73,6 +77,14 @@ def main():
         Path(a.store).parent.mkdir(parents=True, exist_ok=True)
         print(json.dumps(g.build(a.store, a.repo, items, files), indent=1))
         print(f"Relate store written to {a.store}")
+        return
+
+    if a.cmd == "backtest":
+        from . import github, backtest
+        items, files = github.load(a.repo, DATA)
+        res = backtest.run(a.repo, items, files, verbose=True)
+        backtest.print_report(res)
+        backtest.save(res, ROOT / "docs" / "backtest.json")
         return
 
     read_only = a.cmd not in ("note",)
@@ -96,6 +108,11 @@ def main():
         from . import viz
         out = Path(a.out or ROOT / "docs" / f"issue-{a.number}.html")
         print(f"wrote {viz.render_issue(db, a.number, out)}")
+    elif a.cmd == "export":
+        out = ROOT / "docs" / "graph.json"
+        data = g.export_json(db)
+        out.write_text(json.dumps(data, separators=(",", ":"), default=str))
+        print(f"wrote {out} ({len(data['nodes'])} nodes, {len(data['rels'])} relationships)")
     elif a.cmd == "cypher":
         for r in g.read_cypher(db, a.query):
             print(r)

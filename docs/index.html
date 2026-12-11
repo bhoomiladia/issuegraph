@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IssueGraph · Relate in your browser</title>
+<script src="vendor/vis-network.min.js"></script>
+<style>
+  :root { --ink:#0b1f33; --muted:#5b6b7b; --line:#e3e8ee; --bg:#f6f8fa; --accent:#18a877; --accent2:#0f6fde; --warn:#b26b00; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--ink); color:#fff; padding:14px 22px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.2px; } header h1 b { color:#59d6a4; }
+  #status { font-size:12.5px; color:#b8c7d6; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #status.ok::before { content:"●"; color:#59d6a4; margin-right:6px; }
+  header a { color:#b8c7d6; margin-left:auto; font-size:13px; }
+  main { display:grid; grid-template-columns: 300px 1fr; gap:16px; padding:16px; max-width:1500px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:0 0 10px; }
+  #issues { list-style:none; margin:0; padding:0; max-height:calc(100vh - 230px); overflow:auto; }
+  #issues li { padding:8px 6px; border-bottom:1px solid var(--line); cursor:pointer; border-radius:6px; }
+  #issues li:hover, #issues li.sel { background:#eef6ff; }
+  #issues .num { font-weight:600; color:var(--accent2); } #issues .meta { color:var(--muted); font-size:12px; }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px; background:#eef1f4; color:#38495a; margin:2px 4px 0 0; }
+  .pill.open { background:#e3f6ee; color:#0b7a52; } .pill.closed { background:#f2e9ff; color:#6b3fb5; }
+  input[type=search] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; font:inherit; }
+  #title { font-size:20px; margin:0 0 4px; } #title a { color:inherit; text-decoration:none; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap:14px; margin-top:14px; }
+  .row { padding:7px 0; border-bottom:1px dashed var(--line); } .row:last-child { border-bottom:0; }
+  .row code { font-size:12.5px; word-break:break-all; }
+  .why { color:var(--muted); font-size:12px; margin-top:2px; } .why::before { content:"why → "; color:var(--accent); font-weight:600; }
+  .why.fb::before { color:var(--warn); }
+  .hit { color:#0b7a52; font-weight:600; font-size:12px; margin-left:6px; }
+  #net { height:470px; border:1px solid var(--line); border-radius:10px; background:#fff; margin-top:14px; }
+  button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--accent2); background:var(--accent2); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent2); }
+  #whatif { margin-top:14px; border-left:4px solid var(--accent); }
+  #whatif p { margin:6px 0; }
+  textarea { width:100%; min-height:90px; font:13px ui-monospace, Menlo, monospace; padding:10px; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; margin-top:10px; } td, th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
+  .chips button { background:#fff; color:var(--ink); border-color:var(--line); font-size:12px; padding:4px 9px; margin:0 6px 6px 0; }
+  .empty { color:var(--muted); font-style:italic; }
+  .stat { display:inline-block; margin-right:16px; } .stat b { font-size:18px; }
+  #bt td:nth-child(2) { font-weight:600; color:#0b7a52; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>IssueGraph</b> · connected context for your first PR</h1>
+  <span id="status">loading Relate (WebAssembly)…</span>
+  <a href="https://github.com/bhoomiladia/issuegraph">GitHub ↗</a>
+</header>
+<main>
+  <aside>
+    <div class="card">
+      <h2>Issues · medusajs/medusa</h2>
+      <input type="search" id="filter" placeholder="Filter by number or words…">
+      <ul id="issues"></ul>
+    </div>
+  </aside>
+  <section>
+    <div class="card" id="head"><p class="empty">Pick an issue on the left.</p></div>
+    <div class="card" id="whatif" hidden></div>
+    <div class="grid">
+      <div class="card"><h2>Modules involved</h2><div id="modules"></div></div>
+      <div class="card"><h2>Start reading here</h2><div id="files"></div></div>
+      <div class="card"><h2>Ask these people</h2><div id="experts"></div></div>
+      <div class="card"><h2>Similar issues</h2><div id="similar"></div></div>
+    </div>
+    <div id="net"></div>
+    <div class="grid">
+      <div class="card">
+        <h2>Cypher console · runs in this tab</h2>
+        <div class="chips" id="chips"></div>
+        <textarea id="cy">MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:CLOSES]->(i:Issue)
+RETURN u.login AS author, pr.number AS pr, i.number AS issue, i.title AS title LIMIT 10</textarea>
+        <p><button id="run">Run ⌘↵</button> <span id="cyinfo" class="why" style="display:none"></span></p>
+        <div id="cyout"></div>
+      </div>
+      <div class="card">
+        <h2>Backtest · does it point to the right code?</h2>
+        <p>Each issue a PR fixed is replayed with that PR hidden. We then check whether IssueGraph's briefing names what the real fix touched. The baseline is "popularity": the repo's most-active modules, files and authors.</p>
+        <table id="bt"><tr><th>metric</th><th>IssueGraph</th><th>Popularity</th></tr></table>
+        <p class="why" id="btnote" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import init, { RelateDb } from "./vendor/relate/relate.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let db, NODES = new Map(), network;
+
+function q(cypher, params = null) {
+  const env = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
+  if (env.error) throw new Error(env.error);
+  return env.rows;
+}
+
+// ---------- load: graph.json (exported from store/issuegraph.rl) into an in-memory Relate ----------
+async function load() {
+  const t0 = performance.now();
+  await init();
+  const tWasm = performance.now();
+  db = new RelateDb();
+  const data = await (await fetch("graph.json")).json();
+  q("CREATE INDEX n_id FOR (n:N) ON (n._id)");
+  const byLabels = {};
+  for (const n of data.nodes) { NODES.set(n.id, n); (byLabels[n.labels.join(":")] ??= []).push({ id: n.id, props: n.props }); }
+  for (const [labs, rows] of Object.entries(byLabels))
+    q(`UNWIND $rows AS r CREATE (n:N:${labs}) SET n = r.props, n._id = r.id`, { rows });
+  const byType = {};
+  for (const r of data.rels) (byType[r.type] ??= []).push(r);
+  for (const [type, rows] of Object.entries(byType))
+    q(`UNWIND $rows AS r MATCH (a:N {_id: r.s}), (b:N {_id: r.t}) CREATE (a)-[x:${type}]->(b) SET x = r.props`, { rows });
+  const t1 = performance.now();
+  const s = $("status");
+  s.className = "ok";
+  s.textContent = `Relate 1.6 WASM in this tab · ${data.nodes.length} nodes, ${data.rels.length} relationships · engine ${Math.round(tWasm - t0)} ms, graph ${Math.round(t1 - tWasm)} ms · no server`;
+}
+
+// ---------- briefing (same Cypher as issuegraph/graph.py) ----------
+const GENERIC = ["type: bug", "bug", "requires-team", "good first issue", "help wanted", "enhancement", "type: feature", "feature"];
+
+function briefing(n) {
+  const head = q(`MATCH (i:Item {number: $n}) OPTIONAL MATCH (u:User)-[:OPENED]->(i) OPTIONAL MATCH (i)-[:LABELED]->(l:Label)
+    RETURN i.number AS number, i.title AS title, i.state AS state, i.url AS url, u.login AS author,
+           collect(DISTINCT l.name) AS labels, labels(i) AS kinds`, { n })[0];
+  const linked = q(`MATCH (i:Item {number: $n})-[r:CLOSES|REFERENCES]-(o:Item)
+    RETURN DISTINCT o.number AS number, o.title AS title, type(r) AS via,
+      CASE WHEN o:PullRequest THEN 'PR' ELSE 'Issue' END AS kind, o.state AS state ORDER BY number DESC LIMIT 8`, { n });
+  const viaPr = q(`MATCH (i:Item {number: $n})-[:CLOSES|REFERENCES]-(lp:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
+    OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+    RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'linked PR #' + toString(min(lp.number)) + ' changed it' AS why`, { n });
+  const mentioned = q(`MATCH (i:Item {number: $n})-[x:MENTIONS]->(m:Module)
+    OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+    RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'issue text mentions "' + x.keyword + '"' AS why`, { n });
+  const seen = new Set(), modules = [];
+  for (const r of [...viaPr.sort((a, b) => b.recent_prs - a.recent_prs), ...mentioned.sort((a, b) => b.recent_prs - a.recent_prs)])
+    if (!seen.has(r.module)) { seen.add(r.module); modules.push(r); }
+  if (modules.length < 3)
+    for (const r of q(`MATCH (m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+        RETURN m.path AS module, count(DISTINCT pr) AS recent_prs, 'fallback: most active module in the repo' AS why
+        ORDER BY recent_prs DESC LIMIT 3`)) {
+      if (modules.length >= 3) break;
+      if (!seen.has(r.module)) { seen.add(r.module); modules.push(r); }
+    }
+  const connected = modules.filter((m) => !m.why.startsWith("fallback")).map((m) => m.module);
+  const mods = connected.length ? connected : modules.map((m) => m.module);
+  const files = q(`MATCH (m:Module)<-[:PART_OF]-(f:File)<-[t:TOUCHES]-(pr:PullRequest) WHERE m.path IN $mods
+    WITH f, m, count(DISTINCT pr) AS prs, sum(t.additions + t.deletions) AS churn, collect(DISTINCT pr.number) AS nums
+    RETURN f.path AS file, prs, churn, 'in ' + m.name + ', changed by PR #' + toString(nums[0]) +
+      CASE WHEN prs > 1 THEN ' and ' + toString(prs - 1) + ' more' ELSE '' END AS why
+    ORDER BY prs DESC, churn DESC LIMIT 8`, { mods });
+  const experts = q(`MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
+    WHERE m.path IN $mods AND NOT u.login ENDS WITH '[bot]'
+    WITH u, count(DISTINCT pr) AS prs, collect(DISTINCT m.name) AS ms, collect(DISTINCT pr.number) AS nums
+    RETURN u.login AS login, prs, 'opened PR #' + toString(nums[0]) + ' touching ' + ms[0] AS why ORDER BY prs DESC LIMIT 5`, { mods });
+  if (experts.length < 5) {
+    const have = new Set(experts.map((e) => e.login));
+    for (const r of q(`MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File) WHERE NOT u.login ENDS WITH '[bot]'
+        RETURN u.login AS login, count(DISTINCT pr) AS prs, 'fallback: active contributor across the repo' AS why ORDER BY prs DESC LIMIT 8`)) {
+      if (experts.length >= 5) break;
+      if (!have.has(r.login)) experts.push(r);
+    }
+  }
+  const similar = q(`MATCH (i:Item {number: $n}) MATCH (i)-[:MENTIONS|LABELED]->(x)<-[:MENTIONS|LABELED]-(o:Issue)
+    WHERE o <> i AND NOT coalesce(x.name, '') IN $generic AND NOT coalesce(x.name, '') STARTS WITH 'version:' AND NOT coalesce(x.name, '') STARTS WITH 'status:'
+    WITH o, collect(DISTINCT x) AS xs
+    WITH o, xs, reduce(s = 0, x IN xs | s + CASE WHEN x:Module THEN 3 ELSE 1 END) AS score
+    RETURN o.number AS number, o.title AS title, o.state AS state, score, [x IN xs | coalesce(x.name, x.path)] AS via
+    ORDER BY score DESC, number DESC LIMIT 5`, { n, generic: GENERIC });
+  return { head, linked, modules, mods, files, experts, similar };
+}
+
+// ---------- render ----------
+const rowsOr = (rows, f) => rows.length ? rows.map(f).join("") : `<p class="empty">nothing connected yet</p>`;
+const whyCls = (w) => "why" + (w.startsWith("fallback") ? " fb" : "");
+
+function render(b, truth = null) {
+  const h = b.head;
+  $("head").innerHTML = `<h3 id="title"><a href="${esc(h.url)}" target="_blank">#${h.number} ${esc(h.title)}</a></h3>
+    <span class="pill ${esc(h.state)}">${esc(h.state)}</span> <span class="pill">${h.kinds.includes("PullRequest") ? "pull request" : "issue"}</span>
+    <span class="pill">by @${esc(h.author)}</span> ${h.labels.map((l) => `<span class="pill">${esc(l)}</span>`).join("")}
+    <div style="margin-top:10px">${b.linked.length ? b.linked.map((l) => `<span class="pill">${l.kind} #${l.number} · ${l.via}</span>`).join("") : '<span class="why" style="margin:0">no linked PRs yet: briefing comes from module connections</span>'}</div>`;
+  const hitF = (f) => truth && truth.files.has(f) ? `<span class="hit">✓ real fix changed this</span>` : "";
+  const hitM = (m) => truth && truth.modules.has(m) ? `<span class="hit">✓ real fix</span>` : "";
+  const hitU = (u) => truth && truth.author === u ? `<span class="hit">✓ wrote the real fix</span>` : "";
+  $("modules").innerHTML = rowsOr(b.modules, (r) => `<div class="row"><code>${esc(r.module)}</code> · ${r.recent_prs} recent PRs ${hitM(r.module)}<div class="${whyCls(r.why)}">${esc(r.why)}</div></div>`);
+  $("files").innerHTML = rowsOr(b.files, (r) => `<div class="row"><code>${esc(r.file)}</code> ${hitF(r.file)}<div class="why">${esc(r.why)} · churn ${r.churn}</div></div>`);
+  $("experts").innerHTML = rowsOr(b.experts, (r) => `<div class="row"><a href="https://github.com/${esc(r.login)}" target="_blank">@${esc(r.login)}</a> · ${r.prs} PRs ${hitU(r.login)}<div class="${whyCls(r.why)}">${esc(r.why)}</div></div>`);
+  $("similar").innerHTML = rowsOr(b.similar, (r) => `<div class="row"><a href="#" data-n="${r.number}">#${r.number}</a> <span class="pill ${esc(r.state)}">${esc(r.state)}</span> ${esc(r.title)}<div class="why">shares ${esc(r.via.join(", "))}</div></div>`);
+  $("similar").querySelectorAll("a[data-n]").forEach((a) => a.onclick = (e) => { e.preventDefault(); select(+a.dataset.n); });
+}
+
+function drawGraph(n, b) {
+  const edges = [
+    ...q(`MATCH (i:Item {number: $n})-[r]->(x) RETURN i._id AS a, type(r) AS t, x._id AS b`, { n }),
+    ...q(`MATCH (x)-[r]->(i:Item {number: $n}) RETURN x._id AS a, type(r) AS t, i._id AS b`, { n }),
+    ...q(`MATCH (m:Module)<-[:PART_OF]-(f:File)<-[:TOUCHES]-(pr:PullRequest)<-[:OPENED]-(u:User)
+          WHERE m.path IN $mods AND f.path IN $files
+          RETURN f._id AS f, m._id AS m, pr._id AS pr, u._id AS u LIMIT 40`, { mods: b.mods, files: b.files.slice(0, 5).map((f) => f.file) })
+        .flatMap((r) => [{ a: r.f, t: "PART_OF", b: r.m }, { a: r.pr, t: "TOUCHES", b: r.f }, { a: r.u, t: "OPENED", b: r.pr }]),
+  ];
+  const color = { Issue: "#c990c0", PullRequest: "#d8c3a5", User: "#ffdf81", Label: "#f79767", File: "#f16667", Module: "#57c7e3", Note: "#8dcc93", Repo: "#a5abb6" };
+  const ids = new Set(), nodes = [], seenE = new Set(), es = [];
+  for (const e of edges) for (const id of [e.a, e.b]) if (!ids.has(id)) {
+    ids.add(id);
+    const nd = NODES.get(id), lab = nd.labels.find((l) => color[l]) || nd.labels[0], p = nd.props;
+    const cap = p.login || p.name || p.path || String(p.number ?? lab);
+    nodes.push({ id, label: cap.length > 28 ? cap.slice(0, 27) + "…" : cap, title: `${nd.labels.join(":")}\n${p.title || p.path || p.login || p.name || ""}`,
+      color: { background: color[lab] || "#ccc", border: "#00000022" }, shape: "dot", size: p.number === n ? 26 : lab === "Module" ? 20 : 13, font: { size: 12 } });
+  }
+  for (const e of edges) { const k = `${e.a}-${e.t}-${e.b}`; if (!seenE.has(k)) { seenE.add(k); es.push({ from: e.a, to: e.b, label: e.t, arrows: "to", font: { size: 9, color: "#7a8794" }, color: "#b9c3cc" }); } }
+  if (network) network.destroy();
+  network = new vis.Network($("net"), { nodes, edges: es }, { physics: { barnesHut: { springLength: 120 }, stabilization: { iterations: 200 } }, interaction: { hover: true } });
+}
+
+// ---------- what-if: replay before the fix, inside a transaction that rolls back ----------
+function whatIf(b) {
+  const box = $("whatif");
+  const fix = b.linked.find((l) => l.kind === "PR" && l.via === "CLOSES");
+  if (!fix || b.head.kinds.includes("PullRequest")) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<h2>Time machine</h2><p>PR <b>#${fix.number}</b> fixed this issue. Would IssueGraph have pointed a newcomer to the right code <i>before</i> that PR existed?</p>
+    <button id="replay">Replay without PR #${fix.number}</button> <span class="why" style="display:inline">runs in a Relate transaction: DETACH DELETE, re-query, rollback</span>`;
+  $("replay").onclick = () => {
+    const truthRows = q(`MATCH (pr:PullRequest {number: $p}) OPTIONAL MATCH (u:User)-[:OPENED]->(pr)
+      OPTIONAL MATCH (pr)-[:TOUCHES]->(f:File)-[:PART_OF]->(m:Module)
+      RETURN u.login AS author, collect(DISTINCT f.path) AS files, collect(DISTINCT m.path) AS modules`, { p: fix.number })[0];
+    const truth = { author: truthRows.author, files: new Set(truthRows.files), modules: new Set(truthRows.modules) };
+    db.begin();
+    let before;
+    try {
+      q(`MATCH (pr:PullRequest {number: $p}) DETACH DELETE pr`, { p: fix.number });
+      before = briefing(b.head.number);
+    } finally { db.rollback(); }
+    render(before, truth);
+    drawGraph(b.head.number, before);
+    const hits = [before.modules.slice(0, 3).some((m) => truth.modules.has(m.module)), before.files.some((f) => truth.files.has(f.file)), before.experts.some((e) => e.login === truth.author)];
+    box.innerHTML = `<h2>Time machine · showing the graph <i>before</i> PR #${fix.number}</h2>
+      <p>Module ${hits[0] ? "✅" : "❌"} · File ${hits[1] ? "✅" : "❌"} · Fix author ${hits[2] ? "✅" : "❌"}: green ticks below mark what the real fix touched. The transaction was rolled back, so the graph is unchanged.</p>
+      <button class="ghost" id="back">Back to today</button>`;
+    $("back").onclick = () => select(b.head.number);
+  };
+}
+
+function select(n) {
+  document.querySelectorAll("#issues li").forEach((li) => li.classList.toggle("sel", +li.dataset.n === n));
+  const b = briefing(n);
+  if (!b.head) return;
+  render(b); drawGraph(n, b); whatIf(b);
+  history.replaceState(null, "", `#${n}`);
+}
+
+function listIssues() {
+  const rows = q(`MATCH (i:Issue)
+    OPTIONAL MATCH (i)-[:MENTIONS]->(m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+    OPTIONAL MATCH (fx:PullRequest)-[:CLOSES]->(i)
+    RETURN i.number AS number, i.title AS title, i.state AS state, count(DISTINCT pr) AS ctx, count(DISTINCT fx) AS fixed
+    ORDER BY fixed DESC, ctx DESC, number DESC`);
+  const render = (f) => {
+    $("issues").innerHTML = rows.filter((r) => !f || String(r.number).includes(f) || r.title.toLowerCase().includes(f))
+      .map((r) => `<li data-n="${r.number}"><span class="num">#${r.number}</span> ${esc(r.title.replace(/^\[\w+\]:\s*/, ""))}
+        <div class="meta"><span class="pill ${r.state}">${r.state}</span>${r.fixed ? '<span class="pill">has fix · time machine</span>' : ""} ${r.ctx} related PRs</div></li>`).join("");
+    document.querySelectorAll("#issues li").forEach((li) => li.onclick = () => select(+li.dataset.n));
+  };
+  render(""); $("filter").oninput = (e) => render(e.target.value.toLowerCase().trim());
+}
+
+// ---------- cypher console ----------
+const EXAMPLES = {
+  "Who should I ask about payments?": `MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module {name: 'payment'})
+WHERE NOT u.login ENDS WITH '[bot]'
+RETURN u.login AS person, count(DISTINCT pr) AS prs ORDER BY prs DESC`,
+  "Hottest modules": `MATCH (m:Module)<-[:PART_OF]-(:File)<-[t:TOUCHES]-(pr:PullRequest)
+RETURN m.path AS module, count(DISTINCT pr) AS prs, sum(t.additions + t.deletions) AS churn ORDER BY prs DESC LIMIT 10`,
+  "Open issues nobody has linked a PR to": `MATCH (i:Issue {state: 'open'}) WHERE NOT (i)<-[:CLOSES|REFERENCES]-(:PullRequest)
+RETURN i.number AS issue, i.title AS title ORDER BY issue DESC LIMIT 10`,
+  "Issue → fix → files (3 hops)": `MATCH (i:Issue)<-[:CLOSES]-(pr:PullRequest)-[:TOUCHES]->(f:File)
+RETURN i.number AS issue, pr.number AS fix, collect(f.name)[0..4] AS files LIMIT 10`,
+};
+function runCypher() {
+  const t = performance.now();
+  try {
+    const rows = q($("cy").value);
+    const ms = (performance.now() - t).toFixed(1);
+    $("cyinfo").style.display = "inline"; $("cyinfo").textContent = `${rows.length} rows in ${ms} ms, in your browser`;
+    if (!rows.length) { $("cyout").innerHTML = `<p class="empty">no rows</p>`; return; }
+    const cols = Object.keys(rows[0]);
+    const fmt = (v) => typeof v === "object" && v !== null ? JSON.stringify(v) : v;
+    $("cyout").innerHTML = `<table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${rows.slice(0, 50).map((r) => `<tr>${cols.map((c) => `<td>${esc(fmt(r[c]))}</td>`).join("")}</tr>`).join("")}</table>`;
+  } catch (e) { $("cyout").innerHTML = `<p style="color:#b00020">${esc(e.message)}</p>`; }
+}
+
+async function backtest() {
+  try {
+    const r = await (await fetch("backtest.json")).json();
+    const f = (x) => `${x.hits}/${x.n} (${Math.round(x.rate * 100)}%)`;
+    for (const k of ["module@3", "file@8", "expert@5"])
+      $("bt").insertAdjacentHTML("beforeend", `<tr><td>${k}</td><td>${f(r.summary.issuegraph[k])}</td><td>${f(r.summary.popularity[k])}</td></tr>`);
+    $("btnote").textContent = `${r.cases} issue→fix pairs on ${r.repo}. expert@5 counts human-written fixes only. Reproduce: python -m issuegraph backtest ${r.repo}`;
+  } catch { $("btnote").textContent = "run python -m issuegraph backtest to generate backtest.json"; }
+}
+
+try {
+  await load();
+  listIssues();
+  $("chips").innerHTML = Object.keys(EXAMPLES).map((k) => `<button data-k="${esc(k)}">${esc(k)}</button>`).join("");
+  $("chips").querySelectorAll("button").forEach((btn) => btn.onclick = () => { $("cy").value = EXAMPLES[btn.dataset.k]; runCypher(); });
+  $("run").onclick = runCypher;
+  $("cy").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runCypher(); };
+  backtest();
+  select(+location.hash.slice(1) || 16978);
+} catch (e) {
+  $("status").textContent = "failed to start: " + e.message;
+  console.error(e);
+}
+</script>
+</body>
+</html>

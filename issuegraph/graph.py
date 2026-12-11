@@ -117,6 +117,8 @@ def build(store: str, repo: str, items, pr_files, fresh: bool = True):
     for num, files in pr_files.items():
         for f in files:
             p = f["filename"]
+            if p.startswith(".changeset/"):
+                continue  # release-note files touch every PR; pure noise
             touch_rows.append({
                 "number": int(num), "path": p, "name": p.rsplit("/", 1)[-1],
                 "module": module_of(p), "mname": module_of(p).rsplit("/", 1)[-1],
@@ -220,33 +222,67 @@ def issue_context(db, number: int, limit: int = 8):
         ORDER BY number DESC LIMIT $k""", {"n": number, "k": limit})
 
     # 2. Modules: the ones the issue mentions, plus ones touched by linked PRs
-    ctx["modules"] = _rows(db, """
-        MATCH (i:Item {number: $n})
-        OPTIONAL MATCH (i)-[:MENTIONS]->(m1:Module)
-        OPTIONAL MATCH (i)-[:CLOSES|REFERENCES]-(:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m2:Module)
-        WITH collect(DISTINCT m1) + collect(DISTINCT m2) AS ms
-        UNWIND ms AS m
-        WITH DISTINCT m WHERE m IS NOT NULL
-        OPTIONAL MATCH (m)<-[:PART_OF]-(f:File)<-[:TOUCHES]-(pr:PullRequest)
-        RETURN m.path AS module, count(DISTINCT pr) AS recent_prs
-        ORDER BY recent_prs DESC LIMIT $k""", {"n": number, "k": limit})
+    mentioned = _rows(db, """
+        MATCH (i:Item {number: $n})-[x:MENTIONS]->(m:Module)
+        OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+        RETURN m.path AS module, count(DISTINCT pr) AS recent_prs,
+               'issue text mentions "' + x.keyword + '"' AS why""", {"n": number})
+    via_pr = _rows(db, """
+        MATCH (i:Item {number: $n})-[:CLOSES|REFERENCES]-(lp:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
+        OPTIONAL MATCH (m)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+        RETURN m.path AS module, count(DISTINCT pr) AS recent_prs,
+               'linked PR #' + toString(min(lp.number)) + ' changed it' AS why""", {"n": number})
+    seen, mods_rows = set(), []
+    for r in sorted(via_pr, key=lambda r: -r["recent_prs"]) + sorted(mentioned, key=lambda r: -r["recent_prs"]):
+        if r["module"] not in seen:
+            seen.add(r["module"]); mods_rows.append(r)
+    if len(mods_rows) < 3:  # sparse issue: fall back to repo-wide activity, labelled as such
+        for r in _rows(db, """
+            MATCH (m:Module)<-[:PART_OF]-(:File)<-[:TOUCHES]-(pr:PullRequest)
+            RETURN m.path AS module, count(DISTINCT pr) AS recent_prs,
+                   'fallback: most active module in the repo' AS why
+            ORDER BY recent_prs DESC LIMIT 3"""):
+            if len(mods_rows) >= 3:
+                break
+            if r["module"] not in seen:
+                seen.add(r["module"]); mods_rows.append(r)
+    ctx["modules"] = mods_rows[:limit]
 
-    mods = [m["module"] for m in ctx["modules"]]
+    connected = [m["module"] for m in ctx["modules"] if not m["why"].startswith("fallback")]
+    mods = connected or [m["module"] for m in ctx["modules"]]
 
     # 3. Where to start reading: hottest files in those modules
     ctx["files"] = _rows(db, """
         MATCH (m:Module)<-[:PART_OF]-(f:File)<-[t:TOUCHES]-(pr:PullRequest)
         WHERE m.path IN $mods
-        RETURN f.path AS file, count(DISTINCT pr) AS prs,
-               sum(t.additions + t.deletions) AS churn
+        WITH f, m, count(DISTINCT pr) AS prs, sum(t.additions + t.deletions) AS churn,
+             collect(DISTINCT pr.number) AS pr_numbers
+        RETURN f.path AS file, prs, churn,
+               'in ' + m.name + ', changed by PR #' + toString(pr_numbers[0]) +
+               CASE WHEN prs > 1 THEN ' and ' + toString(prs - 1) + ' more' ELSE '' END AS why
         ORDER BY prs DESC, churn DESC LIMIT $k""", {"mods": mods, "k": limit})
 
     # 4. Who to ask: people whose PRs touched those modules (4 hops)
     ctx["experts"] = _rows(db, """
         MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)-[:PART_OF]->(m:Module)
         WHERE m.path IN $mods AND NOT u.login ENDS WITH '[bot]'
-        RETURN u.login AS login, count(DISTINCT pr) AS prs, collect(DISTINCT m.name) AS modules
+        WITH u, count(DISTINCT pr) AS prs, collect(DISTINCT m.name) AS modules,
+             collect(DISTINCT pr.number) AS pr_numbers
+        RETURN u.login AS login, prs, modules,
+               'opened PR #' + toString(pr_numbers[0]) + ' touching ' + modules[0] AS why
         ORDER BY prs DESC LIMIT 5""", {"mods": mods})
+    if len(ctx["experts"]) < 5:
+        have = {e["login"] for e in ctx["experts"]}
+        for r in _rows(db, """
+            MATCH (u:User)-[:OPENED]->(pr:PullRequest)-[:TOUCHES]->(:File)
+            WHERE NOT u.login ENDS WITH '[bot]'
+            RETURN u.login AS login, count(DISTINCT pr) AS prs, [] AS modules,
+                   'fallback: active contributor across the repo' AS why
+            ORDER BY prs DESC LIMIT 8"""):
+            if len(ctx["experts"]) >= 5:
+                break
+            if r["login"] not in have:
+                ctx["experts"].append(r)
 
     # 5. Similar issues: share a module or a label
     ctx["similar"] = _rows(db, """
@@ -278,6 +314,14 @@ def neighborhood(db, number: int, max_paths: int = 60):
         WITH near, collect(DISTINCT p2)[0..$k] AS far
         OPTIONAL MATCH p3 = (:Note)-[:ABOUT]->(:Item {number: $n})
         RETURN near, far, collect(p3) AS notes""", {"n": number, "k": max_paths})
+
+
+def export_json(db) -> dict:
+    """Dump the whole graph (for the in-browser Relate WASM explorer)."""
+    nodes = [{"id": r["id"], "labels": r["labels"], "props": {k: v for k, v in r["props"].items() if k != "body"}}
+             for r in _rows(db, "MATCH (n) RETURN id(n) AS id, labels(n) AS labels, properties(n) AS props")]
+    rels = _rows(db, "MATCH (a)-[r]->(b) RETURN id(a) AS s, id(b) AS t, type(r) AS type, properties(r) AS props")
+    return {"nodes": nodes, "rels": rels}
 
 
 def experts_for_path(db, path_fragment: str, limit: int = 5):

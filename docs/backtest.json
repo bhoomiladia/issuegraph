@@ -1,0 +1,350 @@
+{
+ "repo": "medusajs/medusa",
+ "cases": 12,
+ "summary": {
+  "issuegraph": {
+   "module@3": {
+    "hits": 9,
+    "n": 12,
+    "rate": 0.75
+   },
+   "file@8": {
+    "hits": 5,
+    "n": 12,
+    "rate": 0.417
+   },
+   "expert@5": {
+    "hits": 6,
+    "n": 7,
+    "rate": 0.857
+   }
+  },
+  "popularity": {
+   "module@3": {
+    "hits": 8,
+    "n": 12,
+    "rate": 0.667
+   },
+   "file@8": {
+    "hits": 0,
+    "n": 12,
+    "rate": 0.0
+   },
+   "expert@5": {
+    "hits": 6,
+    "n": 7,
+    "rate": 0.857
+   }
+  }
+ },
+ "details": [
+  {
+   "issue": 17948,
+   "fix_pr": 18230,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: compensatePaymentIfNeededStep refunds the captured payment, then re-creat",
+   "truth_modules": [
+    "packages/core/core-flows",
+    "packages/modules/providers"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": true,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "packages/modules/providers",
+    "packages/modules/payment"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 17948,
+   "fix_pr": 18232,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: compensatePaymentIfNeededStep refunds the captured payment, then re-creat",
+   "truth_modules": [
+    "packages/core/core-flows",
+    "packages/modules/providers"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": true,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "packages/modules/providers",
+    "packages/modules/payment"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18101,
+   "fix_pr": 18220,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: GET /store/product-categories/:id returns 200 with an empty body for a mi",
+   "truth_modules": [
+    "integration-tests/http/__tests__",
+    "packages/medusa/src"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "integration-tests/http/__tests__",
+    "integration-tests",
+    "packages/modules/product"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18110,
+   "fix_pr": 18229,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: Cart completion reserves inventory at an arbitrary stock location, ignori",
+   "truth_modules": [
+    "packages/core/core-flows"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": true,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "integration-tests",
+    "packages/core/query"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18110,
+   "fix_pr": 18233,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: Cart completion reserves inventory at an arbitrary stock location, ignori",
+   "truth_modules": [
+    "packages/core/core-flows"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": true,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "integration-tests",
+    "packages/core/query"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18188,
+   "fix_pr": 18189,
+   "fix_author": "medusa-os-bot[bot]",
+   "title": "[Bug]: Paginated order read with \"*\" and items returns only id and relations",
+   "truth_modules": [
+    "packages/modules/order"
+   ],
+   "issuegraph": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "popularity": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "packages/core/query",
+    "packages/core/core-flows",
+    "www/apps/cloud"
+   ],
+   "human_fix": false
+  },
+  {
+   "issue": 18196,
+   "fix_pr": 18197,
+   "fix_author": "medusa-os-bot[bot]",
+   "title": "[Bug]: Return stays partially received after receiving the rest in a second batc",
+   "truth_modules": [
+    "integration-tests/http/__tests__",
+    "packages/core/core-flows"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": false,
+    "expert": false
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "packages/modules/order",
+    "www/apps/cloud"
+   ],
+   "human_fix": false
+  },
+  {
+   "issue": 18202,
+   "fix_pr": 18203,
+   "fix_author": "medusa-os-bot[bot]",
+   "title": "[Bug]: Credit lines of one currency unit or less are dropped from totals (calcul",
+   "truth_modules": [
+    "packages/core/utils"
+   ],
+   "issuegraph": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "popularity": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "packages/modules/order",
+    "packages/modules/promotion",
+    "packages/core/core-flows"
+   ],
+   "human_fix": false
+  },
+  {
+   "issue": 18205,
+   "fix_pr": 18204,
+   "fix_author": "0xsarfo",
+   "title": "docs: 16 links point to headings that were renamed",
+   "truth_modules": [
+    "www/apps/book",
+    "www/apps/resources",
+    "www/apps/ui",
+    "www/apps/user-guide"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": false,
+    "expert": false
+   },
+   "popularity": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "www/apps/book",
+    "packages/core/core-flows",
+    "www/apps/cloud"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18211,
+   "fix_pr": 18221,
+   "fix_author": "benjaminkincses",
+   "title": "[Bug]: setAuthAppMetadataStep compensation leaves the actor key in app_metadata",
+   "truth_modules": [
+    "packages/core/core-flows"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": true
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "www/apps/cloud",
+    "integration-tests/http/__tests__"
+   ],
+   "human_fix": true
+  },
+  {
+   "issue": 18212,
+   "fix_pr": 18213,
+   "fix_author": "medusa-os-bot[bot]",
+   "title": "[Bug]: Order export ignores the order list filters when view_configurations is e",
+   "truth_modules": [
+    "packages/admin/dashboard"
+   ],
+   "issuegraph": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "popularity": {
+    "module": false,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "packages/modules/search",
+    "packages/modules/product",
+    "packages/modules/order"
+   ],
+   "human_fix": false
+  },
+  {
+   "issue": 18245,
+   "fix_pr": 18246,
+   "fix_author": "medusa-os-bot[bot]",
+   "title": "[Bug]: A refund one minor unit over the captured amount is accepted (e.g. 10.01 ",
+   "truth_modules": [
+    "packages/core/core-flows",
+    "packages/modules/payment"
+   ],
+   "issuegraph": {
+    "module": true,
+    "file": true,
+    "expert": false
+   },
+   "popularity": {
+    "module": true,
+    "file": false,
+    "expert": false
+   },
+   "predicted_modules": [
+    "packages/core/core-flows",
+    "packages/modules/payment",
+    "www/apps/cloud"
+   ],
+   "human_fix": false
+  }
+ ]
+}
